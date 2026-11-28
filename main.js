@@ -543,6 +543,7 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
       cy: r.bottom - p.top,
       rx: Math.min(r.width / 2 - ride, window.innerWidth / 2 + cardW * 0.1),
       ry: r.height - ride,
+      pl: p.left,
     };
     render();
   }
@@ -558,10 +559,22 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
       m.style.visibility = 'visible';
       const s = Math.sign(u) * Math.pow(Math.abs(u), 2.4); // lingers near the top, hands over quickly
       const a = Math.PI / 2 - s * (Math.PI / 2 + 0.25);
-      const x = arc.cx + arc.rx * Math.cos(a) - m.offsetWidth / 2;
-      const y = arc.cy - arc.ry * Math.sin(a) - m.offsetHeight / 2;
+      const w = m.offsetWidth, h = m.offsetHeight, rot = s * 16, sc = 1 - Math.abs(s) * 0.12;
+      let x = arc.cx + arc.rx * Math.cos(a) - w / 2;
+      const y = arc.cy - arc.ry * Math.sin(a) - h / 2;
+      // While a card is the one being counted (|u| under 0.77) its whole tilted
+      // box stays inside a 12px gutter, so a narrow screen never cuts its name
+      // off; past that it is let go to leave over the edge.
+      const rad = Math.abs(rot) * Math.PI / 180;
+      const half = (w * Math.cos(rad) + h * Math.sin(rad)) * sc / 2;
+      const lo = 12 + half - w / 2 - arc.pl, hi = window.innerWidth - 12 - half - w / 2 - arc.pl;
+      if (lo <= hi) {
+        const held = Math.min(hi, Math.max(lo, x));
+        const k = Math.min(1, Math.max(0, (Math.abs(u) - 0.77) / 0.23));
+        x = held + (x - held) * k;
+      }
       const edge = Math.max(0, Math.abs(u) - 0.7) / 0.3;
-      m.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) rotate(' + (s * 16).toFixed(2) + 'deg) scale(' + (1 - Math.abs(s) * 0.12).toFixed(3) + ')';
+      m.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) rotate(' + rot.toFixed(2) + 'deg) scale(' + sc.toFixed(3) + ')';
       m.style.opacity = (1 - Math.min(1, edge)).toFixed(3);
     });
     if (now) now.textContent = String(Math.max(1, Math.min(n, Math.floor(p) + 1)));
