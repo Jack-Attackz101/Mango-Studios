@@ -105,15 +105,34 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
   });
   area.addEventListener('pointerleave', function () { last = null; });
 
-  // One lazy sweep across the hero on load, so the effect is visible before anyone moves.
+  // The open sky the opening sweep can use without crossing the wordmark or the
+  // button: the taller of the strip above the title and the strip between the
+  // button and the conveyor belt, in the hero's own coordinates.
+  function sweepBand() {
+    const a = area.getBoundingClientRect();
+    const scale = a.width / area.offsetWidth || 1;
+    const pad = Math.max(64, Math.min(window.innerWidth * 0.075, 124)) * 0.62;
+    const local = function (v) { return (v - a.top) / scale; };
+    const title = area.querySelector('.hero-title');
+    const ticker = area.querySelector('.ticker');
+    const above = [92 + pad * 0.3, title ? local(title.getBoundingClientRect().top) - pad : 0];
+    const lowEdge = (cta || title) ? local((cta || title).getBoundingClientRect().bottom) + pad : 0;
+    const below = [lowEdge, ticker ? local(ticker.getBoundingClientRect().top) - pad : area.clientHeight - pad];
+    return (below[1] - below[0]) >= (above[1] - above[0]) ? below : above;
+  }
+
+  // One lazy sweep across the hero on load, so the effect is visible before
+  // anyone moves. It runs through open sky, never across MANGO STUDIOS.
   function intro() {
-    const w = area.clientWidth, h = area.clientHeight;
+    const w = area.clientWidth;
+    const band = sweepBand();
+    const mid = (band[0] + band[1]) / 2, amp = Math.max(0, (band[1] - band[0]) / 2) * 0.85;
     const start = performance.now(), duration = 1900;
     (function step(now) {
       if (userMoved) return;
       const t = Math.min(1, (now - start) / duration);
       const x = w * (0.08 + 0.84 * t);
-      const y = h * 0.5 + Math.min(h * 0.3, w * 0.2) * Math.sin(t * Math.PI * 2.2 + 0.6);
+      const y = mid + amp * Math.sin(t * Math.PI * 2.2 + 0.6);
       trailTo(x, y);
       if (t < 1) requestAnimationFrame(step);
       else last = null;
@@ -467,6 +486,33 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
   });
 })();
 
+// On phones and tablets the menu button tucks away while you scroll down and
+// comes back the moment you scroll up, near the top of the page, or whenever
+// the menu is open or has keyboard focus.
+(function () {
+  const menu = document.querySelector('.menu');
+  if (!menu) return;
+  const narrow = window.matchMedia('(max-width: 900px)');
+  const TOP = 140;
+  let lastY = window.scrollY;
+  let ticking = false;
+
+  function update() {
+    ticking = false;
+    const y = window.scrollY;
+    const keep = !narrow.matches || y <= TOP || document.body.classList.contains('menu-open') || menu.contains(document.activeElement);
+    if (keep || y < lastY - 6) menu.classList.remove('is-tucked');
+    else if (y > lastY + 2) menu.classList.add('is-tucked');
+    lastY = y;
+  }
+
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(update); }
+  }, { passive: true });
+  menu.addEventListener('focusin', function () { menu.classList.remove('is-tucked'); });
+  narrow.addEventListener('change', update);
+})();
+
 // Team: while the stage is pinned, each card rides the rainbow in from one side, over the top and out the other.
 (function () {
   const team = document.getElementById('team');
@@ -486,12 +532,18 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
     for (let el = team; el; el = el.offsetParent) top += el.offsetTop;
     vh = window.innerHeight;
     const p = pin.getBoundingClientRect(), r = rainbow.getBoundingClientRect();
-    // the path runs along the middle band of the rainbow, in the pin's coordinates
+    // The path runs along the middle band of the rainbow, in the pin's
+    // coordinates. On a narrow screen the rainbow is far wider than the
+    // viewport, so following it exactly puts the card off-screen for most of
+    // its step; the ride is held to the screen instead, still entering and
+    // leaving past the edges.
+    const cardW = members.length ? members[0].offsetWidth : 0;
     arc = {
       cx: r.left - p.left + r.width / 2,
       cy: r.bottom - p.top,
-      rx: r.width / 2 - ride,
+      rx: Math.min(r.width / 2 - ride, window.innerWidth / 2 + cardW * 0.1),
       ry: r.height - ride,
+      pl: p.left,
     };
     render();
   }
@@ -500,15 +552,29 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
     if (!team.offsetParent || !arc) return;
     const p = (window.scrollY - top) / vh;
     members.forEach(function (m, i) {
-      const u = (p - i - 0.5) * 2;               // -1 entering on the left, 0 at the top, 1 leaving on the right
+      // -1 entering on the left, 0 at the top, 1 leaving on the right. Each ride
+      // spans 1.3 steps, so the next card is already climbing as the last one leaves.
+      const u = (p - i - 0.5) * 2 / 1.3;
       if (u < -1.05 || u > 1.05) { m.style.visibility = 'hidden'; return; }
       m.style.visibility = 'visible';
-      const s = Math.sign(u) * Math.pow(Math.abs(u), 1.7); // lingers near the top
+      const s = Math.sign(u) * Math.pow(Math.abs(u), 2.4); // lingers near the top, hands over quickly
       const a = Math.PI / 2 - s * (Math.PI / 2 + 0.25);
-      const x = arc.cx + arc.rx * Math.cos(a) - m.offsetWidth / 2;
-      const y = arc.cy - arc.ry * Math.sin(a) - m.offsetHeight / 2;
+      const w = m.offsetWidth, h = m.offsetHeight, rot = s * 16, sc = 1 - Math.abs(s) * 0.12;
+      let x = arc.cx + arc.rx * Math.cos(a) - w / 2;
+      const y = arc.cy - arc.ry * Math.sin(a) - h / 2;
+      // While a card is the one being counted (|u| under 0.77) its whole tilted
+      // box stays inside a 12px gutter, so a narrow screen never cuts its name
+      // off; past that it is let go to leave over the edge.
+      const rad = Math.abs(rot) * Math.PI / 180;
+      const half = (w * Math.cos(rad) + h * Math.sin(rad)) * sc / 2;
+      const lo = 12 + half - w / 2 - arc.pl, hi = window.innerWidth - 12 - half - w / 2 - arc.pl;
+      if (lo <= hi) {
+        const held = Math.min(hi, Math.max(lo, x));
+        const k = Math.min(1, Math.max(0, (Math.abs(u) - 0.77) / 0.23));
+        x = held + (x - held) * k;
+      }
       const edge = Math.max(0, Math.abs(u) - 0.7) / 0.3;
-      m.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) rotate(' + (s * 16).toFixed(2) + 'deg) scale(' + (1 - Math.abs(s) * 0.12).toFixed(3) + ')';
+      m.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) rotate(' + rot.toFixed(2) + 'deg) scale(' + sc.toFixed(3) + ')';
       m.style.opacity = (1 - Math.min(1, edge)).toFixed(3);
     });
     if (now) now.textContent = String(Math.max(1, Math.min(n, Math.floor(p) + 1)));
