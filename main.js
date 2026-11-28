@@ -105,15 +105,34 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
   });
   area.addEventListener('pointerleave', function () { last = null; });
 
-  // One lazy sweep across the hero on load, so the effect is visible before anyone moves.
+  // The open sky the opening sweep can use without crossing the wordmark or the
+  // button: the taller of the strip above the title and the strip between the
+  // button and the conveyor belt, in the hero's own coordinates.
+  function sweepBand() {
+    const a = area.getBoundingClientRect();
+    const scale = a.width / area.offsetWidth || 1;
+    const pad = Math.max(64, Math.min(window.innerWidth * 0.075, 124)) * 0.62;
+    const local = function (v) { return (v - a.top) / scale; };
+    const title = area.querySelector('.hero-title');
+    const ticker = area.querySelector('.ticker');
+    const above = [92 + pad * 0.3, title ? local(title.getBoundingClientRect().top) - pad : 0];
+    const lowEdge = (cta || title) ? local((cta || title).getBoundingClientRect().bottom) + pad : 0;
+    const below = [lowEdge, ticker ? local(ticker.getBoundingClientRect().top) - pad : area.clientHeight - pad];
+    return (below[1] - below[0]) >= (above[1] - above[0]) ? below : above;
+  }
+
+  // One lazy sweep across the hero on load, so the effect is visible before
+  // anyone moves. It runs through open sky, never across MANGO STUDIOS.
   function intro() {
-    const w = area.clientWidth, h = area.clientHeight;
+    const w = area.clientWidth;
+    const band = sweepBand();
+    const mid = (band[0] + band[1]) / 2, amp = Math.max(0, (band[1] - band[0]) / 2) * 0.85;
     const start = performance.now(), duration = 1900;
     (function step(now) {
       if (userMoved) return;
       const t = Math.min(1, (now - start) / duration);
       const x = w * (0.08 + 0.84 * t);
-      const y = h * 0.5 + Math.min(h * 0.3, w * 0.2) * Math.sin(t * Math.PI * 2.2 + 0.6);
+      const y = mid + amp * Math.sin(t * Math.PI * 2.2 + 0.6);
       trailTo(x, y);
       if (t < 1) requestAnimationFrame(step);
       else last = null;
@@ -486,11 +505,16 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
     for (let el = team; el; el = el.offsetParent) top += el.offsetTop;
     vh = window.innerHeight;
     const p = pin.getBoundingClientRect(), r = rainbow.getBoundingClientRect();
-    // the path runs along the middle band of the rainbow, in the pin's coordinates
+    // The path runs along the middle band of the rainbow, in the pin's
+    // coordinates. On a narrow screen the rainbow is far wider than the
+    // viewport, so following it exactly puts the card off-screen for most of
+    // its step; the ride is held to the screen instead, still entering and
+    // leaving past the edges.
+    const cardW = members.length ? members[0].offsetWidth : 0;
     arc = {
       cx: r.left - p.left + r.width / 2,
       cy: r.bottom - p.top,
-      rx: r.width / 2 - ride,
+      rx: Math.min(r.width / 2 - ride, window.innerWidth / 2 + cardW * 0.1),
       ry: r.height - ride,
     };
     render();
@@ -503,7 +527,7 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
       const u = (p - i - 0.5) * 2;               // -1 entering on the left, 0 at the top, 1 leaving on the right
       if (u < -1.05 || u > 1.05) { m.style.visibility = 'hidden'; return; }
       m.style.visibility = 'visible';
-      const s = Math.sign(u) * Math.pow(Math.abs(u), 1.7); // lingers near the top
+      const s = Math.sign(u) * Math.pow(Math.abs(u), 2.4); // lingers near the top, hands over quickly
       const a = Math.PI / 2 - s * (Math.PI / 2 + 0.25);
       const x = arc.cx + arc.rx * Math.cos(a) - m.offsetWidth / 2;
       const y = arc.cy - arc.ry * Math.sin(a) - m.offsetHeight / 2;
