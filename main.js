@@ -486,6 +486,33 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
   });
 })();
 
+// On phones and tablets the menu button tucks away while you scroll down and
+// comes back the moment you scroll up, near the top of the page, or whenever
+// the menu is open or has keyboard focus.
+(function () {
+  const menu = document.querySelector('.menu');
+  if (!menu) return;
+  const narrow = window.matchMedia('(max-width: 900px)');
+  const TOP = 140;
+  let lastY = window.scrollY;
+  let ticking = false;
+
+  function update() {
+    ticking = false;
+    const y = window.scrollY;
+    const keep = !narrow.matches || y <= TOP || document.body.classList.contains('menu-open') || menu.contains(document.activeElement);
+    if (keep || y < lastY - 6) menu.classList.remove('is-tucked');
+    else if (y > lastY + 2) menu.classList.add('is-tucked');
+    lastY = y;
+  }
+
+  window.addEventListener('scroll', function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(update); }
+  }, { passive: true });
+  menu.addEventListener('focusin', function () { menu.classList.remove('is-tucked'); });
+  narrow.addEventListener('change', update);
+})();
+
 // Team: while the stage is pinned, each card rides the rainbow in from one side, over the top and out the other.
 (function () {
   const team = document.getElementById('team');
@@ -524,7 +551,9 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
     if (!team.offsetParent || !arc) return;
     const p = (window.scrollY - top) / vh;
     members.forEach(function (m, i) {
-      const u = (p - i - 0.5) * 2;               // -1 entering on the left, 0 at the top, 1 leaving on the right
+      // -1 entering on the left, 0 at the top, 1 leaving on the right. Each ride
+      // spans 1.3 steps, so the next card is already climbing as the last one leaves.
+      const u = (p - i - 0.5) * 2 / 1.3;
       if (u < -1.05 || u > 1.05) { m.style.visibility = 'hidden'; return; }
       m.style.visibility = 'visible';
       const s = Math.sign(u) * Math.pow(Math.abs(u), 2.4); // lingers near the top, hands over quickly

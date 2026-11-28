@@ -271,7 +271,8 @@ a { color: inherit; }
   box-shadow: 0 4px 0 var(--ink);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease), background-color 0.2s var(--ease);
+  transition: transform 0.18s var(--ease), box-shadow 0.18s var(--ease), background-color 0.2s var(--ease),
+              translate 0.34s var(--ease), opacity 0.22s var(--ease);
 }
 .menu-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--ink); }
 .menu-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); transition-duration: 0.06s; }
@@ -504,6 +505,8 @@ body.menu-open .menu-scrim { opacity: 1; }
 .value-name { font-family: var(--font-cartoon); font-weight: 400; font-size: clamp(28px, 2.4vw, 38px); line-height: 1.02; color: var(--ink); transform: translateZ(30px); }
 .value-inner--plain { align-content: start; }
 .value-inner--plain .value-name { font-size: clamp(40px, 3.8vw, 58px); }
+/* a two-line headline row on every card, so all three bodies start on one line */
+.values .value-name { min-height: 2.04em; display: grid; align-items: end; }
 .value-text { max-width: 26ch; font: 500 17px/1.5 var(--font-text); color: var(--ink); transform: translateZ(20px); }
 
 /* ── SERVICES ──────────────────────────────── */
@@ -678,6 +681,7 @@ body.menu-open .menu-scrim { opacity: 1; }
 .lead-text { max-width: 42ch; font: 500 var(--t-lead)/1.45 var(--font-text); }
 .lead-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: clamp(4px, 1vw, 12px); }
 .lead-price {
+  white-space: nowrap;
   font-family: var(--font-display);
   font-stretch: 125%;
   font-weight: 900;
@@ -1303,6 +1307,7 @@ body.menu-open .menu-scrim { opacity: 1; }
 .mini-card img { flex: none; width: 60px; height: 60px; object-fit: contain; }
 .mini-name { font-family: var(--font-cartoon); font-size: clamp(24px, 1.9vw, 30px); line-height: 1; }
 .mini-copy { display: grid; gap: 6px; flex: 1; min-width: 0; }
+.mini-text { font: 500 15px/1.35 var(--font-text); }
 .mini-price { font: 800 15px/1 var(--font-text); }
 .mini-go {
   display: grid;
@@ -1659,7 +1664,7 @@ button.cal-day:active { transform: scale(0.94); transition-duration: 0.05s; }
   color: var(--ink);
 }
 .quizband-cap { font: 600 15px/1.4 var(--font-text); color: #15405a; }
-.quizband-src { font: 600 12px/1.3 var(--font-text); color: #3b6680; }
+.quizband-src { font: 600 13px/1.3 var(--font-text); color: rgba(17, 17, 17, 0.72); }
 
 @media (max-width: 760px) {
   .quizband-card { grid-template-columns: minmax(0, 1fr); border-radius: 26px; }
@@ -1988,4 +1993,30 @@ button.cal-day:active { transform: scale(0.94); transition-duration: 0.05s; }
 }
 @media (max-width: 620px) {
   .closer { padding-top: 92px; }
+}
+
+/* On phones and tablets the button slides up out of the way while you scroll
+   down to read and comes straight back when you scroll up, so it never sits on
+   the words you're reading. Only the button moves: the panel is a fixed
+   child of .menu, and transforming .menu would re-anchor it to the button. */
+.menu.is-tucked .menu-btn { translate: 0 calc(-100% - 40px); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .menu.is-tucked .menu-btn { translate: none; }
+}
+
+/* the offer, said once, under the wordmark: ink on a paper sticker so it reads on any cloud */
+.hero-offer {
+  pointer-events: auto;
+  padding: 9px 18px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: 0 4px 0 var(--ink);
+  font: 600 clamp(15px, 1.25vw, 19px)/1.25 var(--font-round);
+  color: var(--ink);
+  text-align: center;
+  text-wrap: balance;
+}
+@media (max-width: 520px) {
+  .hero-offer { max-width: 30ch; padding: 8px 16px; border-width: 2.5px; }
 }
