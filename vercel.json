@@ -26,5 +26,17 @@
         }
       ]
     }
+  ],
+  "redirects": [
+    {
+      "source": "/automations.html",
+      "destination": "/#services",
+      "permanent": true
+    },
+    {
+      "source": "/automations",
+      "destination": "/#services",
+      "permanent": true
+    }
   ]
 }

@@ -645,6 +645,81 @@ body.menu-open .menu-scrim { opacity: 1; }
   color: var(--ink);
 }
 
+/* ── SERVICES: websites lead, consulting and deployed agents follow ── */
+
+/* the main offer, wide: the services' blue on the art side, paper behind the words */
+.lead-service {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 0.78fr) minmax(0, 1.22fr);
+  border: clamp(5px, 0.45vw, 7px) solid var(--ink);
+  border-radius: clamp(22px, 2vw, 34px);
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.45s var(--ease);
+}
+.lead-service:active { transform: translateY(-1px) scale(0.995); transition-duration: 0.08s; }
+.lead-service:focus-visible { outline: 4px solid #fff; outline-offset: 5px; }
+.lead-art {
+  display: grid;
+  place-items: center;
+  min-height: clamp(220px, 24vw, 340px);
+  padding: clamp(22px, 3vw, 44px);
+  border-right: clamp(5px, 0.45vw, 7px) solid var(--ink);
+  background: var(--card-blue);
+}
+.lead-art .card-icon { width: min(230px, 78%); height: auto; }
+.lead-copy { display: grid; align-content: center; gap: clamp(12px, 1.4vw, 18px); padding: clamp(24px, 3.2vw, 52px); }
+.lead-name { font-family: var(--font-cartoon); font-size: clamp(42px, 4.6vw, 74px); line-height: 0.95; }
+.lead-text { max-width: 42ch; font: 500 var(--t-lead)/1.45 var(--font-text); }
+.lead-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: clamp(4px, 1vw, 12px); }
+.lead-price {
+  font-family: var(--font-display);
+  font-stretch: 125%;
+  font-weight: 900;
+  font-size: clamp(1.5rem, 0.9rem + 1.7vw, 2.5rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+/* the two that follow, side by side */
+.service-pair {
+  max-width: 1080px;
+  margin: clamp(16px, 2vw, 28px) auto 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(16px, 2vw, 28px);
+}
+.service-pair .consult {
+  max-width: none;
+  margin: 0;
+  align-items: start;
+  gap: clamp(14px, 1.6vw, 24px);
+  padding: clamp(18px, 2vw, 28px) clamp(18px, 2vw, 30px);
+}
+.service-pair .consult-icon { width: clamp(48px, 4vw, 64px); }
+.service-pair .consult-name { flex-direction: column; align-items: flex-start; gap: 7px; font-size: clamp(26px, 2.1vw, 34px); }
+.service-pair .consult-text { font-size: clamp(15px, 1.05vw, 17px); }
+.service-pair .consult-go { width: 48px; height: 48px; font-size: 20px; align-self: end; }
+/* consulting is the step up, so it wears the brand's yellow */
+.consult--gold { background: var(--title-yellow); }
+.consult--gold .consult-go { background: var(--paper); }
+
+@media (max-width: 900px) {
+  .lead-service, .service-pair { max-width: 560px; }
+  .lead-service { grid-template-columns: minmax(0, 1fr); }
+  .lead-art { min-height: 0; padding: 22px; border-right: 0; border-bottom: clamp(5px, 0.45vw, 7px) solid var(--ink); }
+  .lead-art .card-icon { width: min(150px, 46%); }
+  .service-pair { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 620px) {
+  .formbox-fields > .chips:first-child .chip-row { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* ── TEAM: a grid-paper stage, one person at a time ─ */
 
 .team { position: relative; z-index: 2; border-top: 6px solid var(--ink); background: var(--card-blue); }
@@ -1152,7 +1227,8 @@ body.menu-open .menu-scrim { opacity: 1; }
   gap: 20px clamp(32px, 6vw, 104px);
 }
 .price-figure { display: grid; color: var(--ink); }
-.price-label { font: 700 14px/1 var(--font-text); letter-spacing: 0.08em; text-transform: uppercase; }
+.price-label, .price-cur { font: 700 14px/1 var(--font-text); letter-spacing: 0.08em; text-transform: uppercase; }
+.price-cur { margin-top: 6px; }
 .price-amount {
   font-family: var(--font-display);
   font-stretch: 125%;
@@ -1207,7 +1283,7 @@ body.menu-open .menu-scrim { opacity: 1; }
 /* other services: where to go next */
 .others { background: var(--services-blue); padding: clamp(64px, 7vw, 104px) var(--gutter); border-top: 6px solid var(--ink); }
 .others-title { max-width: 1180px; margin: 0 auto clamp(28px, 3vw, 44px); font-size: clamp(1.75rem, 1rem + 2.4vw, 3.25rem); color: var(--services-yellow); }
-.mini-cards { list-style: none; max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(14px, 2vw, 28px); }
+.mini-cards { list-style: none; max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: clamp(14px, 2vw, 28px); }
 .mini-cards li { display: flex; }
 .mini-card {
   width: 100%;
@@ -1469,7 +1545,7 @@ button.cal-day:active { transform: scale(0.94); transition-duration: 0.05s; }
 .chip input:checked + span { background: var(--title-yellow); }
 .chip input:focus-visible + span { outline: 3px solid var(--blob-orange); outline-offset: 2px; }
 /* the four services sit two by two at even widths, so none ends up alone on a line */
-.formbox-fields > .chips:first-child .chip-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.formbox-fields > .chips:first-child .chip-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .formbox-fields > .chips:first-child .chip span { width: 100%; justify-content: center; }
 /* once it's sent there is nothing to go back to */
 .flow-step:has(.flow-form.is-sent) .flow-back { visibility: hidden; }
@@ -1843,6 +1919,9 @@ button.cal-day:active { transform: scale(0.94); transition-duration: 0.05s; }
    screen :hover sticks to whatever was last tapped, which leaves a card
    sitting crooked under your thumb. */
 @media (hover: hover) {
+  .lead-service:hover { transform: translateY(-6px); }
+  .lead-service:hover .card-icon { animation: wiggle 0.5s ease-in-out; }
+  .lead-service:hover .consult-go { transform: translateX(4px); }
   .card:hover { transform: translateY(-8px) rotate(-1.2deg); }
   .card:hover .card-icon { animation: wiggle 0.5s ease-in-out; }
   .consult:hover { transform: translateY(-4px); }
