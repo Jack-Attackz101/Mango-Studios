@@ -29,6 +29,18 @@ apps/     each product lives here
   allmight/  ALLMIGHT concept rebuild — three.js chevron, pinned GSAP scroll scenes
 ```
 
+## tests
+
+Mobile regression tests (Playwright, Chromium) serve the site locally and check the
+project form chips, the hero button, the team cards and the menu at phone, landscape
+and desktop sizes.
+
+```
+npm install
+npx playwright install chromium   # skip if Chromium is already installed
+npm test
+```
+
 ## people
 
 Jack runs it. Grok bots help.

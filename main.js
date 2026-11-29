@@ -422,7 +422,11 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
   const inner = document.getElementById('hero-inner');
   if (!inner) return;
   const words = [].slice.call(inner.querySelectorAll('[data-fit]'));
+  const center = document.getElementById('hero-title');
+  const cta = inner.querySelector('.hero-cta');
+  const ticker = inner.querySelector('.ticker');
   const FILL = 0.9;
+  const GAP = 12;
   const ctx = document.createElement('canvas').getContext('2d');
   function fit() {
     const w = inner.clientWidth;
@@ -448,6 +452,30 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
         el.style.fontSize = (10 * (w * FILL) / boxWidth).toFixed(3) + 'cqw';
       }
     });
+    clearTicker();
+  }
+  // On a short screen (a phone on its side) the width-fitted wordmark is so tall
+  // that the button ends up under the ticker. Only then: centre the title block in
+  // the space above the ticker and shrink the wordmark until the button clears it.
+  // Measured in the inner's own pixels, so a scroll transform can't skew it.
+  function clearTicker() {
+    inner.style.paddingBottom = '';
+    if (!center || !cta || !ticker) return;
+    const box = inner.getBoundingClientRect();
+    const sc = box.height / (inner.offsetHeight || 1) || 1;
+    const tickTop = (ticker.getBoundingClientRect().top - box.top) / sc;
+    const ctaBottom = function () { return (cta.getBoundingClientRect().bottom - box.top) / sc; };
+    if (ctaBottom() + GAP <= tickTop) return;
+    inner.style.paddingBottom = Math.ceil(inner.offsetHeight - tickTop + GAP) + 'px';
+    for (let pass = 0; pass < 3; pass++) {
+      const room = tickTop - GAP * 3;              // headroom above the wordmark, a gap below the button
+      const r = center.getBoundingClientRect();
+      const height = r.height / sc;
+      if (height <= room) break;
+      const title = center.querySelector('.hero-title').getBoundingClientRect().height / sc;
+      const k = Math.max(0.3, (room - (height - title)) / title);
+      words.forEach(function (el) { el.style.fontSize = (parseFloat(el.style.fontSize) * k).toFixed(3) + 'cqw'; });
+    }
   }
   (document.fonts ? document.fonts.ready : Promise.resolve()).then(fit);
   window.addEventListener('load', fit);
@@ -494,15 +522,24 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
   if (!menu) return;
   const narrow = window.matchMedia('(max-width: 900px)');
   const TOP = 140;
+  const REVEAL = 24;   // upward travel, added up across scroll events, that brings it back
   let lastY = window.scrollY;
+  let deepest = lastY; // furthest point down since it tucked
   let ticking = false;
 
   function update() {
     ticking = false;
     const y = window.scrollY;
     const keep = !narrow.matches || y <= TOP || document.body.classList.contains('menu-open') || menu.contains(document.activeElement);
-    if (keep || y < lastY - 6) menu.classList.remove('is-tucked');
-    else if (y > lastY + 2) menu.classList.add('is-tucked');
+    const tucked = menu.classList.contains('is-tucked');
+    if (keep) menu.classList.remove('is-tucked');
+    else if (tucked) {
+      deepest = Math.max(deepest, y);
+      if (y <= deepest - REVEAL) menu.classList.remove('is-tucked');
+    } else if (y > lastY + 2) {
+      menu.classList.add('is-tucked');
+      deepest = y;
+    }
     lastY = y;
   }
 
@@ -522,6 +559,7 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
   const pin = team.querySelector('.team-pin');
   const grid = team.querySelector('.team-grid-bg');
   const now = document.getElementById('team-now');
+  const head = team.querySelector('.team-top');
   const ride = parseFloat(team.dataset.ride || 62);
   const n = members.length;
   team.classList.add('is-scrolly');
@@ -544,6 +582,9 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
       rx: Math.min(r.width / 2 - ride, window.innerWidth / 2 + cardW * 0.1),
       ry: r.height - ride,
       pl: p.left,
+      // vertical room for the counted card: under the "Meet the team" line, above the bottom edge
+      top: (head ? head.getBoundingClientRect().bottom - p.top : 0) + 10,
+      bottom: p.height - 12,
     };
     render();
   }
@@ -551,7 +592,11 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
     ticking = false;
     if (!team.offsetParent || !arc) return;
     const p = (window.scrollY - top) / vh;
+    // the same index the counter shows; that card sits above the incoming and
+    // outgoing ones and is the only one that takes a tap
+    const active = Math.max(0, Math.min(n - 1, Math.floor(p)));
     members.forEach(function (m, i) {
+      m.classList.toggle('is-active', i === active);
       // -1 entering on the left, 0 at the top, 1 leaving on the right. Each ride
       // spans 1.3 steps, so the next card is already climbing as the last one leaves.
       const u = (p - i - 0.5) * 2 / 1.3;
@@ -561,23 +606,30 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
       const a = Math.PI / 2 - s * (Math.PI / 2 + 0.25);
       const w = m.offsetWidth, h = m.offsetHeight, rot = s * 16, sc = 1 - Math.abs(s) * 0.12;
       let x = arc.cx + arc.rx * Math.cos(a) - w / 2;
-      const y = arc.cy - arc.ry * Math.sin(a) - h / 2;
+      let y = arc.cy - arc.ry * Math.sin(a) - h / 2;
       // While a card is the one being counted (|u| under 0.77) its whole tilted
       // box stays inside a 12px gutter, so a narrow screen never cuts its name
       // off; past that it is let go to leave over the edge.
       const rad = Math.abs(rot) * Math.PI / 180;
       const half = (w * Math.cos(rad) + h * Math.sin(rad)) * sc / 2;
       const lo = 12 + half - w / 2 - arc.pl, hi = window.innerWidth - 12 - half - w / 2 - arc.pl;
+      const k = Math.min(1, Math.max(0, (Math.abs(u) - 0.77) / 0.23));
       if (lo <= hi) {
         const held = Math.min(hi, Math.max(lo, x));
-        const k = Math.min(1, Math.max(0, (Math.abs(u) - 0.77) / 0.23));
         x = held + (x - held) * k;
       }
+      // The same hold top to bottom, for short screens such as a phone on its
+      // side. If the card can't fit at all, its bottom (where the LinkedIn
+      // button is) wins over its top.
+      const halfV = (w * Math.sin(rad) + h * Math.cos(rad)) * sc / 2;
+      const loY = arc.top + halfV - h / 2, hiY = arc.bottom - halfV - h / 2;
+      const heldY = Math.min(hiY, Math.max(loY, y));
+      y = heldY + (y - heldY) * k;
       const edge = Math.max(0, Math.abs(u) - 0.7) / 0.3;
       m.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) rotate(' + rot.toFixed(2) + 'deg) scale(' + sc.toFixed(3) + ')';
       m.style.opacity = (1 - Math.min(1, edge)).toFixed(3);
     });
-    if (now) now.textContent = String(Math.max(1, Math.min(n, Math.floor(p) + 1)));
+    if (now) now.textContent = String(active + 1);
     if (grid) grid.style.transform = 'translate3d(0,' + (-(p * 0.3 * 56) % 56).toFixed(1) + 'px,0)';
   }
   window.addEventListener('scroll', function () {

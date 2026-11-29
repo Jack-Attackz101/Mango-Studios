@@ -721,9 +721,6 @@ body.menu-open .menu-scrim { opacity: 1; }
   .lead-art .card-icon { width: min(150px, 46%); }
   .service-pair { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 620px) {
-  .formbox-fields > .chips:first-child .chip-row { grid-template-columns: minmax(0, 1fr); }
-}
 
 /* ── TEAM: a grid-paper stage, one person at a time ─ */
 
@@ -810,6 +807,9 @@ body.menu-open .menu-scrim { opacity: 1; }
 .team.is-scrolly .team-pin { position: sticky; top: 0; height: 100svh; }
 .team.is-scrolly .team-list { position: absolute; inset: 0; max-width: none; margin: 0; display: block; }
 .team.is-scrolly .member { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
+/* while the deck moves, only the counted card is on top and tappable */
+.team.is-scrolly .member { z-index: 1; pointer-events: none; }
+.team.is-scrolly .member.is-active { z-index: 2; pointer-events: auto; }
 
 /* ── "YOUR AGENT COULD BE…": one big line that keeps swapping ──
    The phrase is painted with a mango-to-sky gradient that slides across it, so
@@ -1567,6 +1567,12 @@ button.cal-day:active { transform: scale(0.94); transition-duration: 0.05s; }
 /* the four services sit two by two at even widths, so none ends up alone on a line */
 .formbox-fields > .chips:first-child .chip-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .formbox-fields > .chips:first-child .chip span { width: 100%; justify-content: center; }
+/* phones: one service per row. This must come after the three-column rule, which has the same specificity */
+@media (max-width: 620px) {
+  .formbox-fields > .chips:first-child .chip-row { grid-template-columns: minmax(0, 1fr); }
+}
+/* whatever the width, a long label wraps inside its own pill instead of spilling onto its neighbour */
+.formbox-fields > .chips:first-child .chip span { white-space: normal; text-align: center; line-height: 1.15; padding-block: 8px; }
 /* once it's sent there is nothing to go back to */
 .flow-step:has(.flow-form.is-sent) .flow-back { visibility: hidden; }
 
@@ -1923,7 +1929,7 @@ button.cal-day:active { transform: scale(0.94); transition-duration: 0.05s; }
   .flow-cal .slot-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 520px) {
-  .chip span { min-height: 42px; padding: 0 14px; font-size: 14px; border-width: 2.5px; }
+  .chip span { min-height: 44px; padding: 0 14px; font-size: 14px; border-width: 2.5px; }
   .flow-form { padding: 20px 17px; border-width: 3px; border-radius: 24px; box-shadow: 6px 7px 0 var(--ink); }
   .flow-cards { grid-template-columns: 1fr; }
   .flow-cards .card { aspect-ratio: 3; flex-direction: row; justify-content: flex-start; gap: 16px; padding: 10px 18px; }
@@ -2118,3 +2124,11 @@ button.cal-day:active { transform: scale(0.94); transition-duration: 0.05s; }
 /* the four steps share one fill: no step reads as selected */
 .step:nth-child(2) { background: var(--paper); }
 .step:nth-child(2) .step-num { background: var(--title-yellow); }
+
+/* short screens (a phone on its side): a more compact team card so it fits under the header */
+@media (max-height: 500px) {
+  .member { padding: 16px 20px; gap: 6px; }
+  .member-name { font-size: 32px; }
+  .member-bio { font-size: 15px; line-height: 1.4; }
+  .member-link { margin-top: 4px; }
+}

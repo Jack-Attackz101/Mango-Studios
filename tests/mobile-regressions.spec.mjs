@@ -1,0 +1,295 @@
+// Regression tests for the mobile issues found after PR #32:
+// #35 service chips, #33 hero CTA vs ticker, #34 team card taps, #36 menu reveal.
+import { test, expect } from '@playwright/test';
+
+const PHONES = [
+  { name: '320x640', width: 320, height: 640 },
+  { name: '360x800', width: 360, height: 800 },
+  { name: '375x667', width: 375, height: 667 },
+  { name: '390x844', width: 390, height: 844 },
+  { name: '412x915', width: 412, height: 915 },
+  { name: '932x430', width: 932, height: 430 },
+];
+const DESKTOP = { name: '1440x900', width: 1440, height: 900 };
+
+async function open(page, path = '/index.html') {
+  await page.goto(path);
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
+async function frames(page, n = 3) {
+  await page.evaluate((k) => new Promise((r) => {
+    const step = () => (k-- <= 0 ? r() : requestAnimationFrame(step));
+    step();
+  }), n);
+}
+
+async function scrollToY(page, y) {
+  await page.evaluate((v) => window.scrollTo({ top: v, behavior: 'instant' }), y);
+  await frames(page);
+}
+
+// Is the element at the centre of `locator` (or inside it) what a tap there would hit?
+async function hitsSelf(locator) {
+  return locator.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !!hit && (hit === el || el.contains(hit));
+  });
+}
+
+async function openProjectForm(page) {
+  await scrollToY(page, 0);
+  await page.locator('.hero-cta').click();
+  await page.locator('[data-pick="Custom Websites"]').click();
+  const row = page.locator('#project-form-form .formbox-fields > .chips:first-child .chip-row');
+  await expect(row).toBeVisible();
+  // let the step's entrance animation finish so sizes are final (looping ones never do)
+  await page.waitForFunction(() => document.getAnimations().every((a) =>
+    a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
+  return row;
+}
+
+for (const vp of [...PHONES, DESKTOP]) {
+  const mobile = vp !== DESKTOP;
+  test.describe(`${vp.name}`, () => {
+    test.use({ viewport: { width: vp.width, height: vp.height }, isMobile: mobile, hasTouch: mobile });
+
+    test('#35 service chips fit, do not overlap and select by tap and keyboard', async ({ page }) => {
+      await open(page);
+      const row = await openProjectForm(page);
+      const chips = row.locator('.chip');
+      await expect(chips).toHaveCount(3);
+
+      const boxes = await chips.evaluateAll((els) => els.map((label) => {
+        const span = label.querySelector('span');
+        const r = span.getBoundingClientRect();
+        return {
+          text: span.textContent,
+          left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height,
+          overflowX: span.scrollWidth - span.clientWidth,
+          rowRight: label.parentElement.getBoundingClientRect().right,
+          rowLeft: label.parentElement.getBoundingClientRect().left,
+        };
+      }));
+      for (const b of boxes) {
+        expect(b.overflowX, `${b.text} text spills out of its pill`).toBeLessThanOrEqual(0);
+        expect(b.left).toBeGreaterThanOrEqual(b.rowLeft - 0.5);
+        expect(b.right).toBeLessThanOrEqual(b.rowRight + 0.5);
+        expect(b.height, `${b.text} touch target`).toBeGreaterThanOrEqual(44);
+      }
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i], c = boxes[j];
+          const overlap = a.left < c.right - 0.5 && c.left < a.right - 0.5 && a.top < c.bottom - 0.5 && c.top < a.bottom - 0.5;
+          expect(overlap, `${a.text} overlaps ${c.text}`).toBe(false);
+        }
+      }
+      if (vp.width <= 620) {
+        // one service per row on phones
+        expect(new Set(boxes.map((b) => Math.round(b.left))).size).toBe(1);
+      }
+
+      // tapping each pill checks exactly its own radio
+      const radios = row.locator('input[type="radio"]');
+      for (let i = 0; i < 3; i++) {
+        const span = chips.nth(i).locator('span');
+        // centre it in the dialog's scroll area, clear of the sticky flow bar
+        await span.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+        expect(await hitsSelf(chips.nth(i))).toBe(true);
+        // the label is the control a finger lands on (its radio covers the pill)
+        if (mobile) await chips.nth(i).tap(); else await chips.nth(i).click();
+        await expect(radios.nth(i)).toBeChecked();
+        expect(await row.locator('input:checked').count()).toBe(1);
+      }
+      // arrow keys move the selection like any radio group
+      await radios.nth(0).focus();
+      await page.keyboard.press('Space');
+      await expect(radios.nth(0)).toBeChecked();
+      await page.keyboard.press('ArrowDown');
+      await expect(radios.nth(1)).toBeChecked();
+      await expect(radios.nth(1)).toBeFocused();
+    });
+
+    test('#33 the whole hero CTA sits above the ticker and takes the tap', async ({ page }) => {
+      await open(page);
+      await scrollToY(page, 0);
+      const m = await page.evaluate(() => {
+        const cta = document.querySelector('.hero-cta').getBoundingClientRect();
+        const tick = document.querySelector('.ticker').getBoundingClientRect();
+        const word = document.querySelector('.hero-word').getBoundingClientRect();
+        return { cta: { top: cta.top, bottom: cta.bottom, left: cta.left, right: cta.right }, tickTop: tick.top, wordTop: word.top, vw: innerWidth, padded: document.getElementById('hero-inner').style.paddingBottom };
+      });
+      expect(m.cta.top).toBeGreaterThanOrEqual(0);
+      expect(m.cta.left).toBeGreaterThanOrEqual(0);
+      expect(m.cta.right).toBeLessThanOrEqual(m.vw);
+      expect(m.cta.bottom, 'button runs under the ticker').toBeLessThanOrEqual(m.tickTop);
+      expect(m.wordTop, 'wordmark pushed off the top').toBeGreaterThanOrEqual(0);
+      // every part of the button answers a tap, not just its centre
+      const corners = await page.locator('.hero-cta').evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const pts = [[0.5, 0.5], [0.1, 0.2], [0.9, 0.2], [0.1, 0.8], [0.9, 0.8]];
+        return pts.every(([x, y]) => {
+          const hit = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
+          return hit && (hit === el || el.contains(hit));
+        });
+      });
+      expect(corners).toBe(true);
+      if (vp === DESKTOP || (vp.height >= 640 && vp.width < 900)) {
+        // tall screens keep the original centred layout
+        expect(m.padded).toBe('');
+      }
+    });
+
+    test('#34 the counted team member\'s LinkedIn is the touch target through each step', async ({ page }) => {
+      await open(page);
+      const top = await page.evaluate(() => {
+        let t = 0;
+        for (let n = document.getElementById('team'); n; n = n.offsetParent) t += n.offsetTop;
+        return t;
+      });
+      const count = await page.locator('.member').count();
+      // the reported spot (0.96 of the first step) plus a spread across every step
+      const points = [0.96];
+      for (let s = 0; s < count; s++) for (const f of [0.05, 0.3, 0.5, 0.7, 0.96]) points.push(s + f);
+      for (const p of points) {
+        await scrollToY(page, Math.round(top + p * vp.height));
+        const counted = Number(await page.locator('#team-now').textContent());
+        expect(counted).toBe(Math.min(count, Math.floor(p) + 1));
+        const link = page.locator('.member').nth(counted - 1).locator('.member-link');
+        if (await link.count() === 0) continue; // not every member has a LinkedIn
+        const box = await link.boundingBox();
+        // only check where the link is actually on screen
+        if (!box || box.y < 0 || box.y + box.height > vp.height || box.x < 0 || box.x + box.width > vp.width) continue;
+        expect(await hitsSelf(link), `step ${p.toFixed(2)}: tap lands on another card`).toBe(true);
+        await link.click({ trial: true, timeout: 2000 });
+      }
+      // at the reported spot the link must be on screen, not skipped
+      await scrollToY(page, Math.round(top + 0.96 * vp.height));
+      const jack = page.locator('.member').nth(0).locator('.member-link');
+      await expect(jack).toBeInViewport();
+      expect(await hitsSelf(jack)).toBe(true);
+    });
+
+    test('#36 small upward scrolls add up and bring the tucked menu back', async ({ page }) => {
+      await open(page);
+      const menu = page.locator('.menu');
+      const tuckable = vp.width <= 900;
+      await scrollToY(page, 0);
+      await page.evaluate(async () => {
+        for (let y = 20; y <= 480; y += 20) {
+          window.scrollTo({ top: y, behavior: 'instant' });
+          await new Promise((r) => setTimeout(r, 20));
+        }
+      });
+      await frames(page);
+      if (!tuckable) {
+        await expect(menu).not.toHaveClass(/is-tucked/);
+        return;
+      }
+      await expect(menu).toHaveClass(/is-tucked/);
+      await expect(page.locator('#menu-btn')).toHaveCSS('pointer-events', 'none');
+
+      // one 4px nudge is not enough to bring it back
+      await page.evaluate(() => window.scrollBy({ top: -4, behavior: 'instant' }));
+      await frames(page);
+      await expect(menu).toHaveClass(/is-tucked/);
+
+      // ten 4px steps, 40ms apart, are
+      await page.evaluate(async () => {
+        for (let i = 0; i < 10; i++) {
+          window.scrollBy({ top: -4, behavior: 'instant' });
+          await new Promise((r) => setTimeout(r, 40));
+        }
+      });
+      await frames(page);
+      await expect(menu).not.toHaveClass(/is-tucked/);
+      await expect(page.locator('#menu-btn')).toHaveCSS('pointer-events', 'auto');
+
+      // scrolling down again tucks it, and the top zone always shows it
+      await scrollToY(page, 700);
+      await scrollToY(page, 760);
+      await expect(menu).toHaveClass(/is-tucked/);
+      await scrollToY(page, 100);
+      await expect(menu).not.toHaveClass(/is-tucked/);
+
+      // keyboard focus brings it back while tucked
+      await scrollToY(page, 700);
+      await scrollToY(page, 760);
+      await expect(menu).toHaveClass(/is-tucked/);
+      await page.locator('#menu-btn').focus();
+      await expect(menu).not.toHaveClass(/is-tucked/);
+      await page.keyboard.press('Enter');
+      await expect(page.locator('#menu-btn')).toHaveAttribute('aria-expanded', 'true');
+
+      // an open menu never tucks, even while scrolling down
+      await scrollToY(page, 900);
+      await scrollToY(page, 1000);
+      await expect(menu).not.toHaveClass(/is-tucked/);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#menu-btn')).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.locator('#menu-btn')).toBeFocused();
+    });
+  });
+}
+
+test.describe('reduced motion, 390x844', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+
+  test('menu tucks without sliding and comes back on a gradual scroll up', async ({ page }) => {
+    await open(page);
+    await page.evaluate(async () => {
+      for (let y = 20; y <= 480; y += 20) {
+        window.scrollTo({ top: y, behavior: 'instant' });
+        await new Promise((r) => setTimeout(r, 20));
+      }
+    });
+    await frames(page);
+    await expect(page.locator('.menu')).toHaveClass(/is-tucked/);
+    await expect(page.locator('#menu-btn')).toHaveCSS('translate', 'none');
+    await page.evaluate(async () => {
+      for (let i = 0; i < 10; i++) {
+        window.scrollBy({ top: -4, behavior: 'instant' });
+        await new Promise((r) => setTimeout(r, 40));
+      }
+    });
+    await frames(page);
+    await expect(page.locator('.menu')).not.toHaveClass(/is-tucked/);
+  });
+
+  test('team cards are a still list and every LinkedIn link takes the tap', async ({ page }) => {
+    await open(page);
+    await expect(page.locator('#team')).not.toHaveClass(/is-scrolly/);
+    const links = page.locator('.member-link');
+    for (let i = 0; i < await links.count(); i++) {
+      await links.nth(i).scrollIntoViewIfNeeded();
+      await frames(page);
+      expect(await hitsSelf(links.nth(i))).toBe(true);
+    }
+  });
+
+  test('hero CTA stays above the ticker', async ({ page }) => {
+    await open(page);
+    const ok = await page.evaluate(() => document.querySelector('.hero-cta').getBoundingClientRect().bottom <= document.querySelector('.ticker').getBoundingClientRect().top);
+    expect(ok).toBe(true);
+  });
+});
+
+// #33 on other short landscape phones
+for (const [w, h] of [[667, 375], [740, 360], [844, 390]]) {
+  test.describe(`landscape ${w}x${h}`, () => {
+    test.use({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+    test('hero CTA is whole, on screen and above the ticker', async ({ page }) => {
+      await open(page);
+      const m = await page.evaluate(() => {
+        const cta = document.querySelector('.hero-cta').getBoundingClientRect();
+        return { top: cta.top, bottom: cta.bottom, tick: document.querySelector('.ticker').getBoundingClientRect().top, word: document.querySelector('.hero-word').getBoundingClientRect().top };
+      });
+      expect(m.top).toBeGreaterThanOrEqual(0);
+      expect(m.bottom).toBeLessThanOrEqual(m.tick);
+      expect(m.word).toBeGreaterThanOrEqual(0);
+      expect(await hitsSelf(page.locator('.hero-cta'))).toBe(true);
+    });
+  });
+}
