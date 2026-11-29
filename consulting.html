@@ -60,28 +60,14 @@
     <section class="book" id="book" aria-labelledby="book-title">
       <div class="book-head">
         <h2 class="book-title display" id="book-title">Book a session</h2>
-        <p>Pick a day, then a time. Times show in your own time zone.</p>
+        <p>Pick a time that works for you. Times show in your own time zone.</p>
       </div>
-      <div class="book-grid" id="booking" data-calendar>
-        <div class="cal">
-          <div class="cal-top">
-            <button class="cal-nav" type="button" data-step="-1" aria-label="Previous month"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-            <h3 class="cal-month" aria-live="polite">Month</h3>
-            <button class="cal-nav" type="button" data-step="1" aria-label="Next month"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-          </div>
-          <div class="cal-week" aria-hidden="true"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
-          <div class="cal-days" role="grid"></div>
-        </div>
-        <div class="slots">
-          <h3 class="slots-title">Pick a day first</h3>
-          <div class="slot-list" role="group"></div>
-          <div class="book-sum" hidden>
-            <p class="book-choice"></p>
-            <button class="btn book-go" type="button">Book this time <svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-            <p class="book-note">You book here, with Mango Studios. We confirm by email the same day.</p>
-          </div>
-        </div>
+      <!-- Calendly inline widget -->
+      <div class="book-embed">
+        <div class="calendly-inline-widget" data-url="https://calendly.com/jackkollgunderson/30min?hide_gdpr_banner=1&amp;background_color=dcd2d2&amp;primary_color=f9cd23"></div>
+        <noscript><p class="book-embed-fallback">Booking needs JavaScript turned on.</p></noscript>
       </div>
+      <script src="https://assets.calendly.com/assets/external/widget.js" async></script>
     </section>
 
     <section class="scope" aria-labelledby="scope-title">
