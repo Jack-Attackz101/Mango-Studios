@@ -293,3 +293,29 @@ for (const [w, h] of [[667, 375], [740, 360], [844, 390]]) {
     });
   });
 }
+
+// AI Consulting page books through the Calendly inline widget. Calendly itself is
+// blocked here so the test never depends on a third-party network call.
+for (const [w, h, mobile] of [[320, 640, true], [390, 844, true], [932, 430, true], [1440, 900, false]]) {
+  test.describe(`consulting booking ${w}x${h}`, () => {
+    test.use({ viewport: { width: w, height: h }, isMobile: mobile, hasTouch: mobile });
+    test('Calendly widget is in place and fits the screen', async ({ page }) => {
+      await page.route(/calendly\.com/, (route) => route.abort());
+      await open(page, '/consulting.html');
+      const widget = page.locator('#book .calendly-inline-widget');
+      await expect(widget).toHaveCount(1);
+      await expect(widget).toHaveAttribute('data-url', 'https://calendly.com/jackkollgunderson/30min?hide_gdpr_banner=1&background_color=dcd2d2&primary_color=f9cd23');
+      await expect(page.locator('script[src="https://assets.calendly.com/assets/external/widget.js"]')).toHaveCount(1);
+      // the old on-page calendar is gone, so there is one way to book here
+      await expect(page.locator('#booking')).toHaveCount(0);
+      await widget.scrollIntoViewIfNeeded();
+      const box = await widget.boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(w);
+      expect(box.height).toBeGreaterThanOrEqual(700);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      // both "book" buttons above it still lead here
+      await expect(page.locator('a[href="#book"]')).toHaveCount(2);
+    });
+  });
+}

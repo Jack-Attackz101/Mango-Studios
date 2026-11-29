@@ -2132,3 +2132,22 @@ button.cal-day:active { transform: scale(0.94); transition-duration: 0.05s; }
   .member-bio { font-size: 15px; line-height: 1.4; }
   .member-link { margin-top: 4px; }
 }
+
+/* Calendly booking on the AI Consulting page, framed like every other card */
+.book-embed {
+  max-width: 1180px;
+  margin: 0 auto;
+  border: 5px solid var(--ink);
+  border-radius: 28px;
+  box-shadow: 8px 8px 0 var(--ink);
+  background: #dcd2d2;
+  overflow: hidden;
+}
+/* Calendly's own snippet sets min-width: 320px, which overflows a 320px phone; the frame sizes it instead */
+.book-embed .calendly-inline-widget { min-width: 0; width: 100%; height: 700px; }
+.book-embed-fallback { padding: 24px; font: 600 var(--t-lead)/1.45 var(--font-text); color: var(--ink); }
+/* on phones Calendly stacks the calendar over the times, so give it the height to do that without an inner scroll */
+@media (max-width: 620px) {
+  .book-embed { border-width: 4px; border-radius: 22px; box-shadow: 6px 6px 0 var(--ink); }
+  .book-embed .calendly-inline-widget { height: 1000px; }
+}
