@@ -74,7 +74,7 @@
     <section class="others" aria-labelledby="others-title">
       <h2 class="others-title display" id="others-title">Other services</h2>
       <ul class="mini-cards">
-        <li><a class="mini-card" href="sites-and-apps.html"><img src="assets/icon-key.png" alt="" width="314" height="336"><span class="mini-copy"><span class="mini-name">Custom Websites</span><span class="mini-text">Designed, built and taken live.</span><span class="mini-price">From $1,000 USD</span></span><span class="mini-go" aria-hidden="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a></li>
+        <li><a class="mini-card" href="sites-and-apps.html"><img src="assets/icon-key.png" alt="" width="314" height="336"><span class="mini-copy"><span class="mini-name">Custom Websites</span><span class="mini-text">Designed, built and taken live.</span><span class="mini-price">From $2,500 USD</span></span><span class="mini-go" aria-hidden="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a></li>
         <li><a class="mini-card" href="consulting.html"><img src="assets/trail-mug.png" alt="" width="175" height="184"><span class="mini-copy"><span class="mini-name">AI Consulting</span><span class="mini-text">Where AI fits, and what to skip.</span><span class="mini-price">$100 / session</span></span><span class="mini-go" aria-hidden="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a></li>
       </ul>
     </section>
@@ -151,7 +151,6 @@
             <legend>What do you need?</legend>
             <div class="chip-row">
               <label class="chip"><input type="radio" name="What do you need" value="Custom Websites" checked><span>Custom Websites</span></label>
-              <label class="chip"><input type="radio" name="What do you need" value="AI Consulting"><span>AI Consulting</span></label>
               <label class="chip"><input type="radio" name="What do you need" value="Deployed AI Agents"><span>Deployed AI Agents</span></label>
             </div>
           </fieldset>
@@ -210,70 +209,11 @@
 
     <section class="flow-step" data-step="book" hidden>
       <button class="flow-back" type="button" data-flow-back><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back</button>
-      <form class="flow-form" id="booking-form-form" data-form="Book a call for AI consulting" novalidate>
-        <div class="flow-form-body">
-          <h2 class="flow-title flow-title--sm">Book an AI Consulting call</h2>
-          <p class="flow-sub">One hour, $100. Pick a time, tell us how to reach you, and we confirm by email.</p>
-          <div class="book-grid flow-cal" data-calendar>
-          <div class="cal">
-            <div class="cal-top">
-              <button class="cal-nav" type="button" data-step="-1" aria-label="Previous month"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-              <h3 class="cal-month" aria-live="polite">Month</h3>
-              <button class="cal-nav" type="button" data-step="1" aria-label="Next month"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-            </div>
-            <div class="cal-week" aria-hidden="true"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
-            <div class="cal-days" role="grid"></div>
-          </div>
-          <div class="slots">
-            <h3 class="slots-title">Pick a day first</h3>
-            <div class="slot-list" role="group"></div>
-            <div class="book-sum" hidden>
-              <p class="book-choice"></p>
-            </div>
-          </div>
-          </div>
-          <p class="formbox-slot">
-            <span class="formbox-slot-label">Your session</span>
-            <span class="formbox-slot-when" id="bf-when">Pick a day and time above</span>
-            <input type="hidden" id="bf-slot" name="Session">
-          </p>
-          <div class="formbox-fields">
-          <p class="field">
-            <label for="bf-name">Your name</label>
-            <input id="bf-name" name="Your name" type="text" autocomplete="name" required>
-            <span class="field-error">We need a name to reply to.</span>
-          </p>
-          <p class="field">
-            <label for="bf-email">Email</label>
-            <input id="bf-email" name="Email" type="email" autocomplete="email" placeholder="you@business.com" required>
-            <span class="field-error">That email doesn’t look right.</span>
-          </p>
-          <p class="field">
-            <label for="bf-biz">Business <span class="field-opt">optional</span></label>
-            <input id="bf-biz" name="Business" type="text" autocomplete="organization">
-          </p>
-          <p class="field">
-            <label for="bf-phone">Phone <span class="field-opt">optional</span></label>
-            <input id="bf-phone" name="Phone" type="tel" autocomplete="tel">
-          </p>
-          <p class="field field--full">
-            <label for="bf-topic">What do you want to cover? <span class="field-opt">optional</span></label>
-            <textarea id="bf-topic" name="What do you want to cover" rows="4" placeholder="Anything you want us to look at before the call."></textarea>
-          </p>
-          </div>
-          <div class="formbox-actions">
-            <button class="btn formbox-send" type="submit">Book it <svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-            <p class="formbox-status" role="status" aria-live="polite"></p>
-          </div>
-          <p class="formbox-fine">Goes straight to Mango Studios. A person reads it and replies.</p>
-        </div>
-        <div class="flow-done" hidden>
-          <span class="flow-done-mark"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
-          <h2 class="flow-done-title" tabindex="-1">Request sent.</h2>
-          <p class="flow-done-text"></p>
-          <button class="btn flow-done-close" type="button" data-flow-close>Back to the site</button>
-        </div>
-      </form>
+      <div class="flow-book">
+        <h2 class="flow-title flow-title--sm">Book an AI Consulting call</h2>
+        <p class="flow-sub">$100 per session. Pick a time that works for you. Times show in your own time zone.</p>
+        <div class="book-embed"><div class="flow-calendly" data-url="https://calendly.com/jackkollgunderson/30min?background_color=44c2f3&amp;primary_color=f6d426"></div></div>
+      </div>
     </section>
   </dialog>
 
