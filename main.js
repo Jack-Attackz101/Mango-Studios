@@ -642,199 +642,11 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
   measure();
 })();
 
-// Booking calendar. The hours are set in Toronto; every slot is built as an
-// exact moment from those hours and then shown to the visitor in their own time
-// zone, on their own calendar date. The request that reaches us carries both
-// the Toronto time and theirs.
-(function () {
-  const roots = [].slice.call(document.querySelectorAll('[data-calendar]'));
-  if (!roots.length) return;
-
-  const HOME = 'America/Toronto';
-  // Toronto hours a session can start at, by weekday (0 is Sunday). Sessions
-  // are an hour long, so 7 PM is the last start and every call ends by the
-  // 8 PM hard stop.
-  const WEEKEND = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
-  const WEEKDAY = [16, 17, 18, 19];
-  const START_HOURS = { 0: WEEKEND, 1: WEEKDAY, 2: WEEKDAY, 3: WEEKDAY, 4: [], 5: WEEKDAY, 6: WEEKEND };
-  const NOTICE = 60 * 60 * 1000;   // nothing that starts within the hour
-  const DAYS_AHEAD = 92;
-
-  const homeParts = new Intl.DateTimeFormat('en-US', {
-    timeZone: HOME, hourCycle: 'h23',
-    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
-  });
-  function partsAt(t) {
-    const out = {};
-    homeParts.formatToParts(new Date(t)).forEach(function (p) { out[p.type] = +p.value; });
-    return out;
-  }
-  // how far Toronto's wall clock is from UTC at a given moment, in ms
-  function offsetAt(t) {
-    const p = partsAt(t);
-    return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second) - t;
-  }
-  // the exact moment of a Toronto wall-clock time, daylight saving included
-  function homeTime(y, m, d, h) {
-    const guess = Date.UTC(y, m, d, h);
-    let t = guess - offsetAt(guess);
-    const again = guess - offsetAt(t);
-    if (again !== t) t = again;
-    return t;
-  }
-
-  // every open slot from now on, as exact moments
-  const now = Date.now();
-  const start = partsAt(now);
-  const slots = [];
-  for (let i = 0; i < DAYS_AHEAD; i++) {
-    const day = new Date(Date.UTC(start.year, start.month - 1, start.day + i));
-    START_HOURS[day.getUTCDay()].forEach(function (h) {
-      const t = homeTime(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), h);
-      if (t > now + NOTICE) slots.push(t);
-    });
-  }
-
-  // grouped by the visitor's own calendar date
-  function key(d) { return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
-  const byDay = {};
-  slots.forEach(function (t) {
-    const k = key(new Date(t));
-    (byDay[k] = byDay[k] || []).push(t);
-  });
-
-  const zone = (function () {
-    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (err) { return ''; }
-  })();
-  const zoneShort = (function () {
-    const part = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(new Date())
-      .find(function (p) { return p.type === 'timeZoneName'; });
-    return part ? part.value : '';
-  })();
-  // Toronto itself, or anywhere that keeps the same clock all year
-  const sameClock = zone === HOME || slots.every(function (t) { return offsetAt(t) === -new Date(t).getTimezoneOffset() * 60000; });
-
-  const fmtMonth = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' });
-  const fmtDay = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-  const fmtTime = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
-  const fmtHome = new Intl.DateTimeFormat('en-US', { timeZone: HOME, weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-
-  const localToday = new Date(); localToday.setHours(0, 0, 0, 0);
-  const lastSlot = slots.length ? new Date(slots[slots.length - 1]) : localToday;
-
-  roots.forEach(function mount(root) {
-    const monthEl = root.querySelector('.cal-month');
-    const daysEl = root.querySelector('.cal-days');
-    const slotTitle = root.querySelector('.slots-title');
-    const slotList = root.querySelector('.slot-list');
-    const sum = root.querySelector('.book-sum');
-    const choice = root.querySelector('.book-choice');
-    const prev = root.querySelector('[data-step="-1"]');
-    const next = root.querySelector('[data-step="1"]');
-
-    // say which clock the times are on, right under the day they belong to
-    let note = root.querySelector('.slots-zone');
-    if (!note) {
-      note = document.createElement('p');
-      note.className = 'slots-zone';
-      slotTitle.insertAdjacentElement('afterend', note);
-    }
-    note.textContent = sameClock
-      ? 'Toronto time (' + zoneShort + ')'
-      : 'Shown in your time zone (' + zoneShort + ')';
-
-    let view = new Date(localToday.getFullYear(), localToday.getMonth(), 1);
-    let picked = null;
-
-    function sameDay(a, b) { return a && b && key(a) === key(b); }
-    function slotsFor(d) { return byDay[key(d)] || []; }
-    function monthIndex(d) { return d.getFullYear() * 12 + d.getMonth(); }
-
-    function renderMonth() {
-      monthEl.textContent = fmtMonth.format(view);
-      prev.disabled = monthIndex(view) <= monthIndex(localToday);
-      next.disabled = monthIndex(view) >= monthIndex(lastSlot);
-      daysEl.textContent = '';
-      // days from the neighbouring months fill out the first and last weeks, faded and not clickable
-      function outside(d) {
-        const el = document.createElement('span');
-        el.className = 'cal-day cal-out';
-        el.setAttribute('aria-hidden', 'true');
-        el.textContent = String(d.getDate());
-        daysEl.appendChild(el);
-      }
-      const lead = view.getDay();
-      for (let i = lead; i > 0; i--) outside(new Date(view.getFullYear(), view.getMonth(), 1 - i));
-      const last = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate();
-      for (let day = 1; day <= last; day++) {
-        const d = new Date(view.getFullYear(), view.getMonth(), day);
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        const today = sameDay(d, localToday);
-        btn.className = 'cal-day' + (today ? ' is-today' : '');
-        btn.textContent = String(day);
-        const open = slotsFor(d).length > 0;
-        btn.disabled = !open;
-        btn.setAttribute('aria-label', fmtDay.format(d) + (today ? ', today' : '') + (open ? '' : ', unavailable'));
-        btn.setAttribute('aria-pressed', String(sameDay(d, picked)));
-        btn.addEventListener('click', function () { pickDay(d); });
-        daysEl.appendChild(btn);
-      }
-      const trail = (7 - (lead + last) % 7) % 7;
-      for (let i = 1; i <= trail; i++) outside(new Date(view.getFullYear(), view.getMonth() + 1, i));
-    }
-
-    function pickDay(d) {
-      picked = d;
-      renderMonth();
-      slotTitle.textContent = fmtDay.format(d);
-      slotList.textContent = '';
-      slotsFor(d).forEach(function (t) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'slot';
-        b.textContent = fmtTime.format(new Date(t));
-        b.dataset.t = String(t);
-        b.setAttribute('aria-pressed', 'false');
-        b.addEventListener('click', function () { pickSlot(t); });
-        slotList.appendChild(b);
-      });
-      sum.hidden = true;
-    }
-
-    function pickSlot(t) {
-      [].forEach.call(slotList.children, function (b) { b.setAttribute('aria-pressed', String(+b.dataset.t === t)); });
-      const at = new Date(t);
-      const when = fmtDay.format(at) + ' at ' + fmtTime.format(at) + ' ' + zoneShort;
-      // what reaches us: always Toronto time, plus theirs when it differs
-      const home = fmtHome.format(at).replace(/, (\d)/, ' at $1') + ' Toronto time';
-      const value = sameClock ? home : home + ' (their time: ' + when + (zone ? ', ' + zone : '') + ')';
-      choice.textContent = when;
-      // hand the chosen slot to whatever is listening; the booking happens on the site
-      root.dispatchEvent(new CustomEvent('slotpick', { bubbles: true, detail: { when: when, value: value } }));
-      sum.hidden = false;
-    }
-
-    prev.addEventListener('click', function () { view = new Date(view.getFullYear(), view.getMonth() - 1, 1); renderMonth(); });
-    next.addEventListener('click', function () { view = new Date(view.getFullYear(), view.getMonth() + 1, 1); renderMonth(); });
-
-    // Open on the next day that has a free time, so the times are showing from
-    // the start instead of an empty panel asking you to pick a day.
-    if (slots.length) {
-      const first = new Date(slots[0]);
-      first.setHours(0, 0, 0, 0);
-      view = new Date(first.getFullYear(), first.getMonth(), 1);
-      pickDay(first);
-    } else {
-      renderMonth();
-    }
-  });
-})();
-
 // The start flow: one full-screen takeover. Pick what you need, then either
-// describe the project or book the consulting call. Both forms post to
+// describe the project or book the consulting call. The project form posts to
 // /api/send, which is the only place the Resend key exists; the page never sees
 // it, and nothing is reported as sent unless the request actually succeeded.
+// AI Consulting is booked through Calendly, loaded only when that step opens.
 (function () {
   const flow = document.getElementById('startflow');
   if (!flow || typeof flow.showModal !== 'function') return;
@@ -860,7 +672,42 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
     if (focusable) focusable.focus({ preventScroll: true });
   }
 
-  function go(name) { history.push(name); show(name); }
+  function go(name) { history.push(name); show(name); if (name === 'book') mountCalendly(); }
+
+  // Calendly's script is loaded the first time someone opens the booking step
+  // (or is already there on the consulting page), then its calendar is drawn
+  // into the step once and kept.
+  const CALENDLY_SRC = 'https://assets.calendly.com/assets/external/widget.js';
+  let calendlyLoad = null;
+  function loadCalendly() {
+    if (window.Calendly && window.Calendly.initInlineWidget) return Promise.resolve(window.Calendly);
+    if (!calendlyLoad) {
+      calendlyLoad = new Promise(function (resolve, reject) {
+        const existing = document.querySelector('script[src="' + CALENDLY_SRC + '"]');
+        const script = existing || document.createElement('script');
+        script.addEventListener('load', function () {
+          if (window.Calendly && window.Calendly.initInlineWidget) resolve(window.Calendly);
+          else reject(new Error('Calendly did not load'));
+        });
+        script.addEventListener('error', function () { reject(new Error('Calendly did not load')); });
+        if (!existing) { script.src = CALENDLY_SRC; script.async = true; document.head.appendChild(script); }
+      }).catch(function (err) { calendlyLoad = null; throw err; });
+    }
+    return calendlyLoad;
+  }
+  function mountCalendly() {
+    const box = flow.querySelector('.flow-calendly');
+    if (!box || box.dataset.state === 'loading' || box.dataset.state === 'ready') return;
+    box.dataset.state = 'loading';
+    loadCalendly().then(function (Calendly) {
+      box.textContent = '';
+      Calendly.initInlineWidget({ url: box.dataset.url.replace(/&amp;/g, '&'), parentElement: box });
+      box.dataset.state = 'ready';
+    }).catch(function () {
+      box.dataset.state = 'failed';
+      box.innerHTML = '<p class="book-embed-fallback">The booking calendar didn’t load. Check your connection, then close this and try again.</p>';
+    });
+  }
 
   function openFlow(start, trigger) {
     opener = trigger || null;
@@ -904,22 +751,6 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
       openFlow('pick', btn);
       if (type) pick(type);
     });
-  });
-
-  // the consulting page's own calendar opens the flow straight at the booking
-  // step with the chosen time already filled in
-  const pageBook = document.querySelector('#booking .book-go');
-  if (pageBook) {
-    pageBook.addEventListener('click', function () { openFlow('book', pageBook); });
-  }
-
-  // any calendar, on the page or inside the flow, reports its pick here
-  const slotField = document.getElementById('bf-slot');
-  const slotLabel = document.getElementById('bf-when');
-  document.addEventListener('slotpick', function (event) {
-    if (!slotField) return;
-    slotField.value = event.detail.value;
-    if (slotLabel) slotLabel.textContent = event.detail.when;
   });
 
   flow.querySelectorAll('form[data-form]').forEach(function (form) {
@@ -970,13 +801,6 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
         form.classList.add('was-validated');
         const first = form.querySelector('input:invalid, textarea:invalid');
         if (first) first.focus();
-        return;
-      }
-      if (slotField && form.contains(slotField) && !slotField.value) {
-        status.className = 'formbox-status is-bad';
-        status.textContent = 'Pick a day and a time first.';
-        const cal = form.querySelector('[data-calendar]');
-        if (cal) cal.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
         return;
       }
 

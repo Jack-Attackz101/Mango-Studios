@@ -11,6 +11,8 @@ const PHONES = [
   { name: '932x430', width: 932, height: 430 },
 ];
 const DESKTOP = { name: '1440x900', width: 1440, height: 900 };
+const CALENDLY_URL = 'https://calendly.com/jackkollgunderson/30min?background_color=44c2f3&primary_color=f6d426';
+const CALENDLY_SRC = 'https://assets.calendly.com/assets/external/widget.js';
 
 async function open(page, path = '/index.html') {
   await page.goto(path);
@@ -60,7 +62,9 @@ for (const vp of [...PHONES, DESKTOP]) {
       await open(page);
       const row = await openProjectForm(page);
       const chips = row.locator('.chip');
-      await expect(chips).toHaveCount(3);
+      // AI Consulting is booked through Calendly, so the project form offers the other two
+      await expect(chips).toHaveCount(2);
+      await expect(row.locator('input[value="AI Consulting"]')).toHaveCount(0);
 
       const boxes = await chips.evaluateAll((els) => els.map((label) => {
         const span = label.querySelector('span');
@@ -93,7 +97,7 @@ for (const vp of [...PHONES, DESKTOP]) {
 
       // tapping each pill checks exactly its own radio
       const radios = row.locator('input[type="radio"]');
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < boxes.length; i++) {
         const span = chips.nth(i).locator('span');
         // centre it in the dialog's scroll area, clear of the sticky flow bar
         await span.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -163,7 +167,16 @@ for (const vp of [...PHONES, DESKTOP]) {
         // only check where the link is actually on screen
         if (!box || box.y < 0 || box.y + box.height > vp.height || box.x < 0 || box.x + box.width > vp.width) continue;
         expect(await hitsSelf(link), `step ${p.toFixed(2)}: tap lands on another card`).toBe(true);
-        await link.click({ trial: true, timeout: 2000 });
+        // not just the centre: anywhere a thumb could land on the button
+        // (no Playwright click here: its auto-scroll would move the scroll-driven deck)
+        const everywhere = await link.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return [[0.2, 0.3], [0.8, 0.3], [0.2, 0.7], [0.8, 0.7]].every(([x, y]) => {
+            const hit = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
+            return hit && (hit === el || el.contains(hit));
+          });
+        });
+        expect(everywhere, `step ${p.toFixed(2)}: part of the button is covered`).toBe(true);
       }
       // at the reported spot the link must be on screen, not skipped
       await scrollToY(page, Math.round(top + 0.96 * vp.height));
@@ -304,7 +317,7 @@ for (const [w, h, mobile] of [[320, 640, true], [390, 844, true], [932, 430, tru
       await open(page, '/consulting.html');
       const widget = page.locator('#book .calendly-inline-widget');
       await expect(widget).toHaveCount(1);
-      await expect(widget).toHaveAttribute('data-url', 'https://calendly.com/jackkollgunderson/30min?hide_gdpr_banner=1&background_color=dcd2d2&primary_color=f9cd23');
+      await expect(widget).toHaveAttribute('data-url', CALENDLY_URL);
       await expect(page.locator('script[src="https://assets.calendly.com/assets/external/widget.js"]')).toHaveCount(1);
       // the old on-page calendar is gone, so there is one way to book here
       await expect(page.locator('#booking')).toHaveCount(0);
@@ -319,3 +332,68 @@ for (const [w, h, mobile] of [[320, 640, true], [390, 844, true], [932, 430, tru
     });
   });
 }
+
+// Every way to book AI Consulting goes through Calendly. A stand-in for Calendly's
+// script records what the page asks it to draw, so no real network call is made.
+const PAGES = ['index.html', 'sites-and-apps.html', 'consulting.html', 'ai-agents.html', 'software.html', 'work.html', 'ai-readiness.html'];
+const FAKE_CALENDLY = `window.Calendly = { calls: [], initInlineWidget(o) {
+  this.calls.push(o.url);
+  const f = document.createElement('iframe'); f.className = 'fake-calendly'; f.style.cssText = 'width:100%;height:100%;border:0';
+  o.parentElement.appendChild(f);
+} };`;
+
+for (const [w, h, mobile] of [[320, 640, true], [390, 844, true], [932, 430, true], [1440, 900, false]]) {
+  test.describe(`consulting booking in the start flow ${w}x${h}`, () => {
+    test.use({ viewport: { width: w, height: h }, isMobile: mobile, hasTouch: mobile });
+
+    test('Work with us → AI Consulting opens Calendly, not a form', async ({ page }) => {
+      await page.route(/calendly\.com/, (route) => route.request().url() === CALENDLY_SRC
+        ? route.fulfill({ contentType: 'text/javascript', body: FAKE_CALENDLY })
+        : route.abort());
+      await open(page);
+      // nothing from Calendly is loaded until someone asks to book
+      expect(await page.evaluate(() => !!window.Calendly)).toBe(false);
+      await page.locator('.hero-cta').click();
+      const card = page.locator('[data-pick="AI Consulting"]');
+      if (mobile) await card.tap(); else await card.click();
+      const step = page.locator('.flow-step[data-step="book"]');
+      await expect(step).toBeVisible();
+      await expect(step.locator('form')).toHaveCount(0);
+      await expect(step.locator('.fake-calendly')).toHaveCount(1);
+      expect(await page.evaluate(() => window.Calendly.calls)).toEqual([CALENDLY_URL]);
+      await page.waitForFunction(() => document.getAnimations().every((a) =>
+        a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
+      const box = await step.locator('.flow-calendly').boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(w);
+      expect(box.height).toBeGreaterThanOrEqual(700);
+      // back out and in again: drawn once, not stacked
+      await step.locator('[data-flow-back]').click();
+      await page.locator('[data-pick="AI Consulting"]').click();
+      await expect(step.locator('.fake-calendly')).toHaveCount(1);
+      // Escape closes the flow and hands focus back to the button that opened it
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#startflow')).not.toHaveAttribute('open', '');
+      await expect(page.locator('.hero-cta')).toBeFocused();
+    });
+
+    test('if Calendly is unreachable the step says so plainly', async ({ page }) => {
+      await page.route(/calendly\.com/, (route) => route.abort());
+      await open(page);
+      await page.locator('.hero-cta').click();
+      await page.locator('[data-pick="AI Consulting"]').click();
+      await expect(page.locator('.flow-calendly')).toContainText('didn’t load');
+    });
+  });
+}
+
+test('no page has the old booking form or a quote request for AI Consulting', async ({ page }) => {
+  await page.route(/calendly\.com/, (route) => route.abort());
+  for (const path of PAGES) {
+    await page.goto('/' + path);
+    await expect(page.locator('form[data-form="Book a call for AI consulting"]'), path).toHaveCount(0);
+    await expect(page.locator('[data-calendar]'), path).toHaveCount(0);
+    await expect(page.locator('input[name="What do you need"][value="AI Consulting"]'), path).toHaveCount(0);
+    await expect(page.locator('.flow-calendly'), path).toHaveAttribute('data-url', CALENDLY_URL);
+  }
+});
