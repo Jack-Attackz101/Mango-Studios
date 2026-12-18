@@ -815,7 +815,7 @@ body.menu-open .menu-scrim { opacity: 1; }
 /* with scripting: pinned, and each card rides the rainbow from one side to the other */
 .team.is-scrolly { height: calc((var(--n) + 1) * 100svh); }
 .team.is-scrolly .team-pin { position: sticky; top: 0; height: 100svh; }
-.team.is-scrolly .team-list { position: absolute; inset: 0; max-width: none; margin: 0; display: block; }
+.team.is-scrolly .team-list { position: absolute; inset: 0; z-index: auto; max-width: none; margin: 0; display: block; }
 .team.is-scrolly .member { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
 /* while the deck moves, only the counted card is on top and tappable */
 .team.is-scrolly .member { z-index: 0; pointer-events: none; }
@@ -2234,9 +2234,10 @@ div.book-embed-fallback { display: grid; justify-items: start; gap: 16px; }
   .hero-inner { place-items: end center; padding-bottom: calc(4svh + 118px); }
 }
 
-/* AI Consulting: the booking section takes Calendly's own blue, so the frame
-   reads as one card instead of a lighter blue box inside a darker one */
-.book { background: #44c2f3; }
+/* AI Consulting: a cream booking section, with Calendly's blue only inside the
+   ink frame, so the page keeps one family of blues */
+.book { background: var(--paper); }
+.book .book-head p { color: var(--ink); }
 /* phone: the step number sits on the card's top edge; no extra gap under it */
 @media (max-width: 620px) { .step { padding-top: 46px; } }
 /* the apps band lines up with the services cards above it */
