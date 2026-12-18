@@ -31,6 +31,8 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 })();
 
 // Sticker trail: the icons repeat in order wherever the pointer travels over the hero.
+// On a phone a finger draws it too, while the page scrolls under it, and a tap
+// pops a little ring of stickers out from where it landed.
 (function () {
   const area = document.getElementById('hero-inner');
   const layer = document.getElementById('trail');
@@ -51,12 +53,18 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
     return Math.max(48, Math.min(area.clientWidth * 0.06, 100));
   }
 
-  function spawn(x, y) {
+  // `from` makes a burst sticker: it springs out from that point to (x, y)
+  function spawn(x, y, from) {
     const img = document.createElement('img');
     img.src = ICONS[next];
     img.alt = '';
     next = (next + 1) % ICONS.length;
     const r = Math.random() * 36 - 18;
+    if (from) {
+      img.className = 'is-burst';
+      img.style.setProperty('--cx', from.x.toFixed(1) + 'px');
+      img.style.setProperty('--cy', from.y.toFixed(1) + 'px');
+    }
     img.style.setProperty('--x', x.toFixed(1) + 'px');
     img.style.setProperty('--y', y.toFixed(1) + 'px');
     img.style.setProperty('--r', r.toFixed(1) + 'deg');
@@ -97,13 +105,66 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
     last = { x: x, y: y };
   }
 
-  area.addEventListener('pointermove', function (e) {
-    userMoved = true;
+  // screen position to the hero's own coordinates (it shrinks as About covers it)
+  function local(clientX, clientY) {
     const rect = area.getBoundingClientRect();
     const scale = rect.width / area.offsetWidth || 1;
-    trailTo((e.clientX - rect.left) / scale, (e.clientY - rect.top) / scale);
+    return { x: (clientX - rect.left) / scale, y: (clientY - rect.top) / scale };
+  }
+
+  area.addEventListener('pointermove', function (e) {
+    if (e.pointerType === 'touch') return; // fingers are handled below
+    userMoved = true;
+    const p = local(e.clientX, e.clientY);
+    trailTo(p.x, p.y);
   });
-  area.addEventListener('pointerleave', function () { last = null; });
+  area.addEventListener('pointerleave', function (e) { if (e.pointerType !== 'touch') last = null; });
+
+  // A ring of stickers springing out from a tap, skipping any that would land
+  // on the button or off the hero.
+  function burst(at) {
+    // ring wide enough that six stickers sit side by side, not stacked
+    // (sticker size matches --trail-size: clamp(64px, 7.5vw, 124px))
+    const size = Math.max(64, Math.min(window.innerWidth * 0.075, 124));
+    const n = 6, radius = size * 1.2, turn = Math.random() * Math.PI * 2;
+    const w = area.clientWidth, h = area.clientHeight, edge = size * 0.4;
+    for (let i = 0; i < n; i++) {
+      const a = turn + (i / n) * Math.PI * 2;
+      const x = at.x + Math.cos(a) * radius, y = at.y + Math.sin(a) * radius;
+      if (x < edge || x > w - edge || y < edge || y > h - edge || nearButton(x, y)) continue;
+      spawn(x, y, at);
+    }
+  }
+
+  // Touch. The browser owns a finger drag, because it scrolls the page, so it
+  // cancels pointer events the moment one starts. Touch events (passive, so the
+  // scroll is never held up) keep arriving through the whole drag, and the hero
+  // stays pinned while it scrolls, so the finger's screen position is still a
+  // spot on the hero. A sticker lands the instant the finger does; a short tap
+  // that never travelled pops a ring around it.
+  let touch = null;
+  area.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 1 || (cta && cta.contains(e.target))) { touch = null; last = null; return; }
+    const t = e.touches[0];
+    userMoved = true;
+    const p = local(t.clientX, t.clientY);
+    touch = { x: t.clientX, y: t.clientY, at: p, time: performance.now(), travelled: false };
+    last = null;
+    trailTo(p.x, p.y);
+  }, { passive: true });
+  area.addEventListener('touchmove', function (e) {
+    if (!touch || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    if (!touch.travelled && Math.hypot(t.clientX - touch.x, t.clientY - touch.y) > 10) touch.travelled = true;
+    const p = local(t.clientX, t.clientY);
+    trailTo(p.x, p.y);
+  }, { passive: true });
+  area.addEventListener('touchend', function () {
+    if (touch && !touch.travelled && performance.now() - touch.time < 400 && !nearButton(touch.at.x, touch.at.y)) burst(touch.at);
+    touch = null;
+    last = null;
+  }, { passive: true });
+  area.addEventListener('touchcancel', function () { touch = null; last = null; }, { passive: true });
 
   // The open sky the opening sweep can use without crossing the wordmark or the
   // button: the taller of the strip above the title and the strip between the
@@ -627,7 +688,10 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
       y = heldY + (y - heldY) * k;
       const edge = Math.max(0, Math.abs(u) - 0.7) / 0.3;
       m.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) rotate(' + rot.toFixed(2) + 'deg) scale(' + sc.toFixed(3) + ')';
-      m.style.opacity = (1 - Math.min(1, edge)).toFixed(3);
+      // on a narrow screen the card riding in or out stays faint, so it never
+      // competes with the counted card or the TEAM word
+      const faint = i !== active && window.innerWidth <= 620 ? 0.35 : 1;
+      m.style.opacity = ((1 - Math.min(1, edge)) * faint).toFixed(3);
     });
     if (now) now.textContent = String(active + 1);
     if (grid) grid.style.transform = 'translate3d(0,' + (-(p * 0.3 * 56) % 56).toFixed(1) + 'px,0)';
@@ -705,7 +769,10 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
       box.dataset.state = 'ready';
     }).catch(function () {
       box.dataset.state = 'failed';
-      box.innerHTML = '<p class="book-embed-fallback">The booking calendar didn’t load. Check your connection, then close this and try again.</p>';
+      const frame = box.closest('.book-embed');
+      if (frame) frame.classList.add('is-failed');
+      box.innerHTML = '<div class="book-embed-fallback"><p>The booking calendar didn’t load. Check your connection, then close this and try again, or open the booking page directly.</p><a class="btn btn--white" target="_blank" rel="noopener">Open the booking page</a></div>';
+      box.querySelector('a').href = box.dataset.url.replace(/&amp;/g, '&');
     });
   }
 
@@ -961,4 +1028,42 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
   (document.fonts ? document.fonts.ready : Promise.resolve()).then(build);
   window.addEventListener('load', build);
   window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(build, 150); });
+})();
+
+// Booking frames (AI Consulting page and the start flow): until Calendly has
+// drawn its calendar the frame shows a small loading card instead of an empty
+// slab, and if the calendar hasn't arrived 8 seconds after the frame came into
+// view, a direct link to the same booking page appears under it.
+(function () {
+  const frames = [].slice.call(document.querySelectorAll('.book-embed'));
+  if (!frames.length) return;
+  frames.forEach(function (frame) {
+    const widget = frame.querySelector('[data-url]');
+    if (!widget) return;
+    const link = widget.dataset.url.replace(/&amp;/g, '&');
+    const wait = document.createElement('div');
+    wait.className = 'book-wait';
+    wait.innerHTML = '<img src="assets/trail-mug.png" alt="" width="175" height="184">' +
+      '<p class="book-wait-text">Loading the calendar…</p>' +
+      '<a class="btn btn--white book-wait-link" target="_blank" rel="noopener" hidden>Open the booking page</a>';
+    wait.querySelector('a').href = link;
+    frame.prepend(wait);
+    let timer = 0;
+    const late = function () { if (!frame.classList.contains('is-ready')) wait.querySelector('a').hidden = false; };
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries, io) {
+        if (entries.some(function (e) { return e.isIntersecting; }) && !timer) { timer = setTimeout(late, 8000); io.disconnect(); }
+      }).observe(frame);
+    } else {
+      timer = setTimeout(late, 8000);
+    }
+  });
+  // Calendly's iframe reports each step with a postMessage; any of them means it's drawn
+  window.addEventListener('message', function (e) {
+    if (e.origin !== 'https://calendly.com' || !e.data || typeof e.data.event !== 'string' || e.data.event.indexOf('calendly.') !== 0) return;
+    frames.forEach(function (frame) {
+      const iframe = frame.querySelector('iframe');
+      if (iframe && iframe.contentWindow === e.source) frame.classList.add('is-ready');
+    });
+  });
 })();
