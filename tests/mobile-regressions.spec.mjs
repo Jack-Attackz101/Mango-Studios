@@ -397,3 +397,81 @@ test('no page has the old booking form or a quote request for AI Consulting', as
     await expect(page.locator('.flow-calendly'), path).toHaveAttribute('data-url', CALENDLY_URL);
   }
 });
+
+// Hero sticker trail on touch: a finger drag draws stickers along its path while
+// the page still scrolls, and a tap pops a ring. Real touch input goes through
+// the DevTools protocol, so the browser treats the drag as a scroll gesture.
+async function touchDrag(page, from, to, steps = 14) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from.x, y: from.y }] });
+  for (let i = 1; i <= steps; i++) {
+    const x = from.x + ((to.x - from.x) * i) / steps, y = from.y + ((to.y - from.y) * i) / steps;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+
+async function quietHero(page) {
+  await open(page);
+  // let the opening sweep finish and its stickers clear
+  await page.waitForFunction(() => document.getElementById('trail').childElementCount === 0, null, { timeout: 8000 });
+  await page.evaluate(() => {
+    window.__stickers = [];
+    new MutationObserver((list) => list.forEach((m) => m.addedNodes.forEach((n) => window.__stickers.push({
+      burst: n.classList.contains('is-burst'),
+      x: parseFloat(n.style.getPropertyValue('--x')), y: parseFloat(n.style.getPropertyValue('--y')),
+    })))).observe(document.getElementById('trail'), { childList: true });
+  });
+}
+
+for (const [w, h] of [[390, 844], [360, 800]]) {
+  test.describe(`touch trail ${w}x${h}`, () => {
+    test.use({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true });
+
+    test('a finger drag draws a trail and the page still scrolls', async ({ page }) => {
+      await quietHero(page);
+      const before = await page.evaluate(() => scrollY);
+      // a diagonal swipe up through the open sky above the wordmark
+      await touchDrag(page, { x: w * 0.12, y: h * 0.45 }, { x: w * 0.88, y: h * 0.12 });
+      await frames(page);
+      const stickers = await page.evaluate(() => window.__stickers);
+      expect(stickers.filter((s) => !s.burst).length, 'stickers along the drag').toBeGreaterThanOrEqual(4);
+      expect(stickers.filter((s) => s.burst).length, 'a drag is not a tap').toBe(0);
+      // the trail followed the finger: stickers spread across the swipe, left to right
+      const xs = stickers.map((s) => s.x);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(w * 0.4);
+      expect(await page.evaluate(() => scrollY), 'the drag still scrolls the page').toBeGreaterThan(before + 50);
+    });
+
+    test('a tap pops a ring of stickers, but not on the button', async ({ page }) => {
+      await quietHero(page);
+      await page.touchscreen.tap(w * 0.5, h * 0.2);
+      await frames(page, 4);
+      let stickers = await page.evaluate(() => window.__stickers);
+      expect(stickers.filter((s) => s.burst).length, 'ring around the tap').toBeGreaterThanOrEqual(3);
+      expect(stickers.filter((s) => !s.burst).length, 'one lands under the finger').toBe(1);
+      // tapping Work with us opens the flow and lays no stickers
+      await page.waitForFunction(() => document.getElementById('trail').childElementCount === 0, null, { timeout: 8000 });
+      await page.evaluate(() => { window.__stickers = []; });
+      await page.locator('.hero-cta').tap();
+      await expect(page.locator('#startflow')).toHaveAttribute('open', '');
+      stickers = await page.evaluate(() => window.__stickers);
+      expect(stickers.length).toBe(0);
+    });
+  });
+}
+
+test.describe('mouse trail, desktop', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  test('moving the mouse over the hero still draws the trail', async ({ page }) => {
+    await quietHero(page);
+    await page.mouse.move(150, 120);
+    await page.mouse.move(1300, 160, { steps: 20 });
+    await frames(page);
+    const stickers = await page.evaluate(() => window.__stickers);
+    expect(stickers.length).toBeGreaterThanOrEqual(6);
+    expect(stickers.filter((s) => s.burst).length).toBe(0);
+  });
+});

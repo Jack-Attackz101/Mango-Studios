@@ -151,6 +151,15 @@ h1, h2, h3, h4 { text-wrap: balance; }
   animation: sticker 1.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
 }
 
+/* a tap's ring: each sticker springs out from the tap to its spot, then settles like the rest */
+.trail img.is-burst { animation-name: sticker-burst; animation-duration: 1.6s; }
+@keyframes sticker-burst {
+  0%   { transform: translate(var(--cx), var(--cy)) translate(-50%, -50%) rotate(var(--r0)) scale(0.2); opacity: 1; }
+  24%  { transform: translate(var(--x), var(--y)) translate(-50%, -50%) rotate(var(--r)) scale(1); opacity: 1; }
+  70%  { transform: translate(var(--x), var(--y)) translate(-50%, -50%) rotate(var(--r)) scale(1); opacity: 1; }
+  100% { transform: translate(var(--x), var(--y)) translate(-50%, calc(-50% + 18px)) rotate(var(--r)) scale(0.6); opacity: 0; }
+}
+
 @keyframes sticker {
   0%   { transform: translate(var(--x), var(--y)) translate(-50%, -50%) rotate(var(--r0)) scale(0.2); opacity: 1; }
   22%  { transform: translate(var(--x), var(--y)) translate(-50%, -50%) rotate(var(--r)) scale(1); opacity: 1; }
@@ -771,6 +780,7 @@ body.menu-open .menu-scrim { opacity: 1; }
   paint-order: stroke fill;
   white-space: nowrap;
   pointer-events: none;
+  z-index: 1;
 }
 .team-top {
   position: relative;
@@ -808,7 +818,7 @@ body.menu-open .menu-scrim { opacity: 1; }
 .team.is-scrolly .team-list { position: absolute; inset: 0; max-width: none; margin: 0; display: block; }
 .team.is-scrolly .member { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
 /* while the deck moves, only the counted card is on top and tappable */
-.team.is-scrolly .member { z-index: 1; pointer-events: none; }
+.team.is-scrolly .member { z-index: 0; pointer-events: none; }
 .team.is-scrolly .member.is-active { z-index: 2; pointer-events: auto; }
 
 /* ── "YOUR AGENT COULD BE…": one big line that keeps swapping ──
@@ -1227,9 +1237,9 @@ body.menu-open .menu-scrim { opacity: 1; }
   max-width: 1180px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
-  gap: 20px clamp(32px, 6vw, 104px);
+  gap: 20px clamp(20px, 4vw, 72px);
 }
 .price-figure { display: grid; color: var(--ink); }
 .price-label, .price-cur { font: 700 14px/1 var(--font-text); letter-spacing: 0.08em; text-transform: uppercase; }
@@ -1308,7 +1318,7 @@ body.menu-open .menu-scrim { opacity: 1; }
 .mini-card img { flex: none; width: 60px; height: 60px; object-fit: contain; }
 .mini-name { font-family: var(--font-cartoon); font-size: clamp(24px, 1.9vw, 30px); line-height: 1; }
 .mini-copy { display: grid; gap: 6px; flex: 1; min-width: 0; }
-.mini-text { font: 500 15px/1.35 var(--font-text); }
+.mini-text { font: 500 16px/1.45 var(--font-text); }
 .mini-price { font: 800 15px/1 var(--font-text); }
 .mini-go {
   display: grid;
@@ -1334,7 +1344,7 @@ body.menu-open .menu-scrim { opacity: 1; }
   max-width: 1180px;
   margin: 0 auto clamp(32px, 4vw, 56px);
   display: grid;
-  grid-template-columns: 1.1fr 0.9fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: end;
   gap: clamp(20px, 4vw, 72px);
 }
@@ -1473,7 +1483,7 @@ button.cal-day:active { transform: scale(0.94); transition-duration: 0.05s; }
   .menu-panel { transition: opacity 0.2s ease; }
   .menu-panel[data-state="closed"] { transform: none; opacity: 0; }
   .menu-lines i, .menu-links > li > a { transition: none; }
-  .trail img { animation-name: sticker-still; animation-timing-function: ease-out; }
+  .trail img, .trail img.is-burst { animation-name: sticker-still; animation-timing-function: ease-out; }
   .card, .card:hover, .card:active, .btn, .btn:hover, .btn:active, .mini-card, .mini-card:hover { transition: none; transform: none; }
   .card:hover .card-icon { animation: none; }
 }
@@ -1525,7 +1535,7 @@ button.cal-day:active { transform: scale(0.94); transition-duration: 0.05s; }
 .field textarea { min-height: 116px; max-height: 320px; resize: none; field-sizing: content; }
 .field input::placeholder, .field textarea::placeholder { color: #aaa392; opacity: 1; }
 .field input, .field textarea { transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease); }
-.field input:hover, .field textarea:hover { box-shadow: 0 3px 0 rgba(17, 17, 17, 0.14); }
+@media (hover: hover) { .field input:hover, .field textarea:hover { box-shadow: 0 3px 0 rgba(17, 17, 17, 0.14); } }
 .field select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23111' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
@@ -2084,11 +2094,15 @@ button.cal-day:active { transform: scale(0.94); transition-duration: 0.05s; }
 .values .value-card:nth-child(2) { rotate: 1deg; }
 .values .value-card:nth-child(3) { rotate: -1deg; }
 
-/* phone: the small service cards carry their arrow in the corner, not on a row of its own */
+/* phone and tablet: the small service cards stack. Icon beside the name and
+   price, the description at the card's full width, the arrow bottom right as on desktop */
 @media (max-width: 900px) {
-  .service-pair .consult { position: relative; }
-  .service-pair .consult-copy { padding-right: 52px; }
-  .service-pair .consult-go { position: absolute; top: clamp(18px, 4vw, 26px); right: clamp(18px, 4vw, 26px); }
+  .service-pair .consult { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "icon name" "text text" "go go"; align-items: center; row-gap: 12px; }
+  .service-pair .consult-copy { display: contents; }
+  .service-pair .consult-icon { grid-area: icon; width: 52px; }
+  .service-pair .consult-name { grid-area: name; gap: 6px; }
+  .service-pair .consult-text { grid-area: text; max-width: none; }
+  .service-pair .consult-go { grid-area: go; grid-column: 1 / -1; justify-self: end; align-self: end; margin-top: -4px; }
 }
 
 /* ── HOW IT WORKS (Custom Websites) ─ */
@@ -2144,3 +2158,86 @@ button.cal-day:active { transform: scale(0.94); transition-duration: 0.05s; }
 /* the booking step in the start flow: heading, then the Calendly card */
 .flow-book { width: 100%; margin: 0 auto; display: grid; gap: 14px; }
 .flow-book .book-embed { width: 100%; margin-top: 8px; }
+
+/* phones: controls answer a tap straight away (no double-tap-zoom wait), and a
+   long press on a button doesn't start selecting its label */
+a, button, summary, label, select { touch-action: manipulation; }
+.btn, .card, .chip, .mini-card, .consult, .lead-service, .menu-btn, .flow-back, .faq-item summary { -webkit-user-select: none; user-select: none; }
+
+/* yellow section headings on the services blue: inked like the stickers, so they
+   read as headings (yellow on that blue alone is 1.7:1) */
+.services-title, .others-title, .book-title, .steps-title {
+  letter-spacing: 0.01em;
+  word-spacing: 0.12em;
+  -webkit-text-stroke: 0.1em var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0.07em 0.07em 0 var(--ink);
+}
+
+/* booking frames: a card while Calendly loads, a direct link if it's slow */
+.book-embed { position: relative; background: var(--paper); }
+.book-embed .calendly-inline-widget, .book-embed .flow-calendly { position: relative; z-index: 1; }
+.book-embed .calendly-spinner { display: none; }
+.book-wait { position: absolute; inset: 0; z-index: 0; display: grid; place-content: start center; justify-items: center; gap: 14px; padding: clamp(56px, 9vw, 120px) 24px 24px; text-align: center; }
+.book-wait img { width: 72px; height: auto; transform: rotate(-8deg); animation: wait-bob 1.6s var(--ease) infinite alternate; }
+@keyframes wait-bob { to { transform: rotate(6deg) translateY(-6px); } }
+.book-wait-text { font: 600 clamp(18px, 1.6vw, 22px)/1.3 var(--font-round); color: var(--ink); }
+.book-wait-link[hidden] { display: none; }
+.book-embed.is-ready .book-wait { display: none; }
+.book-embed.is-ready { background: #44c2f3; }
+.book-embed.is-failed .book-wait { display: none; }
+div.book-embed-fallback { display: grid; justify-items: start; gap: 16px; }
+@media (prefers-reduced-motion: reduce) { .book-wait img { animation: none; } }
+
+/* AI Consulting hero: a sketch of booking a call, in the house ink */
+.call-sketch { position: relative; justify-self: center; width: 100%; max-width: 400px; padding: 22px 22px 0 0; }
+.call-card { border: 5px solid var(--ink); border-radius: 24px; background: var(--paper); box-shadow: 10px 10px 0 var(--ink); overflow: hidden; transform: rotate(2deg); }
+.call-head { display: grid; gap: 6px; padding: 14px 64px 14px 18px; border-bottom: 4px solid var(--ink); background: var(--card-blue); }
+.call-head b { font: 400 clamp(24px, 2.2vw, 30px)/1 var(--font-cartoon); color: var(--ink); }
+.call-meta { font: 800 13px/1 var(--font-text); color: var(--ink); white-space: nowrap; }
+.call-body { display: grid; gap: 14px; padding: 18px; }
+.call-week { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.call-week span { display: grid; place-items: center; height: 40px; border: 3px solid var(--ink); border-radius: 12px; font: 700 13px/1 var(--font-text); color: var(--ink); background: #fff; }
+.call-week span.is-picked { background: var(--title-yellow); box-shadow: 0 3px 0 var(--ink); }
+.call-week span.is-off { border-style: dashed; color: rgba(17, 17, 17, 0.4); background: transparent; }
+.call-times { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.call-times i { display: grid; place-items: center; height: 38px; border: 3px solid var(--ink); border-radius: 999px; font: 700 14px/1 var(--font-text); font-style: normal; color: var(--ink); background: #fff; }
+.call-times i.is-picked { background: var(--ink); color: var(--title-yellow); }
+.call-go { justify-self: end; padding: 9px 18px; border: 3px solid var(--ink); border-radius: 999px; background: var(--title-yellow); box-shadow: 0 4px 0 var(--ink); font: 800 14px/1 var(--font-text); color: var(--ink); }
+.call-sticker--mug { top: -6px; right: -16px; width: 92px; transform: rotate(12deg); }
+.call-sticker--pen { bottom: -26px; left: -22px; width: 80px; transform: rotate(-16deg); }
+@media (max-width: 900px) { .call-sketch { max-width: 360px; margin-top: 8px; } }
+@media (max-width: 520px) {
+  .call-sketch { max-width: 300px; }
+  .call-body { gap: 10px; padding: 14px; }
+  .call-week span { height: 34px; }
+  .call-times i { height: 34px; }
+  .call-sticker--mug { width: 70px; right: -8px; }
+  .call-sticker--pen { width: 60px; left: -10px; bottom: -20px; }
+}
+
+/* phone: the closing band leads with one full-width Start a project, the two
+   secondary buttons share the row under it */
+@media (max-width: 420px) {
+  .build-actions { display: grid; grid-template-columns: 1fr 1fr; width: min(100%, 340px); }
+  .build-actions > :first-child { grid-column: 1 / -1; }
+  .build-actions .btn { padding-inline: 12px; }
+}
+/* phone: Services and Studio side by side in the footer, Contact under them */
+@media (max-width: 520px) {
+  .footer-inner { grid-template-columns: 1fr 1fr; column-gap: 20px; }
+  .footer-brand, .footer-col:last-child { grid-column: 1 / -1; }
+}
+/* portrait phones: the wordmark and button sit just above the ticker, and the
+   open sky above them is left to the sticker trail */
+@media (max-width: 620px) and (orientation: portrait) {
+  .hero-inner { place-items: end center; padding-bottom: calc(4svh + 118px); }
+}
+
+/* AI Consulting: the booking section takes Calendly's own blue, so the frame
+   reads as one card instead of a lighter blue box inside a darker one */
+.book { background: #44c2f3; }
+/* phone: the step number sits on the card's top edge; no extra gap under it */
+@media (max-width: 620px) { .step { padding-top: 46px; } }
+/* the apps band lines up with the services cards above it */
+.apps { padding-inline: max(var(--gutter), calc((100% - 1080px) / 2)); }
