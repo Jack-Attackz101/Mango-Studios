@@ -618,7 +618,6 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
   if (!team || !rainbow || reduceMotion) return;
   const members = [].slice.call(team.querySelectorAll('.member'));
   const pin = team.querySelector('.team-pin');
-  const grid = team.querySelector('.team-grid-bg');
   const now = document.getElementById('team-now');
   const head = team.querySelector('.team-top');
   const ride = parseFloat(team.dataset.ride || 62);
@@ -694,7 +693,6 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
       m.style.opacity = ((1 - Math.min(1, edge)) * faint).toFixed(3);
     });
     if (now) now.textContent = String(active + 1);
-    if (grid) grid.style.transform = 'translate3d(0,' + (-(p * 0.3 * 56) % 56).toFixed(1) + 'px,0)';
   }
   window.addEventListener('scroll', function () {
     if (!ticking) { ticking = true; requestAnimationFrame(render); }
