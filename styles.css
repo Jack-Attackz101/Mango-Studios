@@ -520,10 +520,10 @@ body.menu-open .menu-scrim { opacity: 1; }
 .value-card.is-tilting .value-inner::after { opacity: 1; }
 .value-icon { width: auto; height: clamp(80px, 8vw, 112px); object-fit: contain; transform: translateZ(40px); }
 .value-name { font-family: var(--font-cartoon); font-weight: 400; font-size: clamp(28px, 2.4vw, 38px); line-height: 1.02; color: var(--ink); transform: translateZ(30px); }
-.value-inner--plain { align-content: start; }
+.value-inner--plain { align-content: center; }
 .value-inner--plain .value-name { font-size: clamp(40px, 3.8vw, 58px); }
 /* a two-line headline row on every card, so all three bodies start on one line */
-.values .value-name { min-height: 2.04em; display: grid; align-items: end; }
+
 .value-text { max-width: 26ch; font: 500 17px/1.5 var(--font-text); color: var(--ink); transform: translateZ(20px); }
 
 /* ── SERVICES ──────────────────────────────── */
@@ -1053,14 +1053,53 @@ body.menu-open .menu-scrim { opacity: 1; }
 /* ── FAQ ───────────────────────────────────── */
 
 .faq { position: relative; z-index: 2; background: var(--paper); border-top: 6px solid var(--ink); padding: clamp(72px, 8vw, 120px) var(--gutter); }
-.faq-title { max-width: 1180px; margin: 0 auto clamp(28px, 3.5vw, 48px); font-size: var(--t-h2); color: var(--ink); }
-/* every answer is out in the open, on ruled rows like "What we build": the
-   question on the left, the answer beside it, nothing to click open */
-.faq-list { max-width: 1180px; margin: 0 auto; border-bottom: 3px solid var(--ink); }
-.faq-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: baseline; gap: 8px clamp(20px, 4vw, 72px); padding: clamp(18px, 2vw, 26px) 0; border-top: 3px solid var(--ink); }
-.faq-q { font-family: var(--font-cartoon); font-weight: 400; font-size: clamp(24px, 2vw, 30px); line-height: 1.05; color: var(--ink); }
-.faq-item p { max-width: 48ch; font: 500 var(--t-body)/1.6 var(--font-text); color: var(--ink); }
-@media (max-width: 760px) { .faq-item { grid-template-columns: minmax(0, 1fr); } }
+.faq-title { max-width: 900px; margin: 0 auto clamp(28px, 3.5vw, 48px); font-size: var(--t-h2); color: var(--ink); }
+/* folding questions: ink cards with a hard shadow like every other card, a
+   yellow plus that turns into a cross, and the answer easing open */
+.faq-list { max-width: 900px; margin: 0 auto; display: grid; gap: 14px; }
+.faq-item { background: #fff; border: 4px solid var(--ink); border-radius: var(--r-card); box-shadow: 0 5px 0 var(--ink); }
+.faq-item summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px;
+  font-family: var(--font-cartoon);
+  font-size: clamp(24px, 2vw, 30px);
+  line-height: 1.1;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary::after {
+  content: "+";
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--title-yellow);
+  font: 800 22px/1 var(--font-text);
+  transition: transform 0.35s var(--ease);
+}
+.faq-item[open] summary::after { transform: rotate(45deg); }
+.faq-item summary:focus-visible { outline: 3px solid var(--blob-orange); outline-offset: 4px; border-radius: var(--r-inset); }
+.faq-item p { padding: 0 22px 22px; max-width: 62ch; font: 500 var(--t-body)/1.6 var(--font-text); color: var(--ink); }
+@media (hover: hover) { .faq-item summary:hover::after { transform: rotate(90deg); } .faq-item[open] summary:hover::after { transform: rotate(45deg); } }
+@supports (interpolate-size: allow-keywords) {
+  .faq-item { interpolate-size: allow-keywords; }
+  .faq-item::details-content { block-size: 0; overflow: hidden; transition: block-size 0.35s var(--ease), content-visibility 0.35s allow-discrete; }
+  .faq-item[open]::details-content { block-size: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .faq-item::details-content { transition: none; }
+  .faq-item summary::after { transition: none; }
+}
 
 /* ── LET'S BUILD: a 3D mango you can spin ─── */
 
@@ -2124,15 +2163,8 @@ button.cal-day:active { transform: scale(0.94); transition-duration: 0.05s; }
 a, button, summary, label, select { touch-action: manipulation; }
 .btn, .card, .chip, .mini-card, .consult, .lead-service, .menu-btn, .flow-back { -webkit-user-select: none; user-select: none; }
 
-/* yellow section headings on the services blue: inked like the stickers, so they
-   read as headings (yellow on that blue alone is 1.7:1) */
-.services-title, .others-title, .book-title, .steps-title {
-  letter-spacing: 0.01em;
-  word-spacing: 0.12em;
-  -webkit-text-stroke: 0.1em var(--ink);
-  paint-order: stroke fill;
-  text-shadow: 0.07em 0.07em 0 var(--ink);
-}
+/* section headings on blue are set in ink, like About us and Our values */
+.services-title, .others-title, .book-title, .steps-title { color: var(--ink); }
 
 /* booking frames: a card while Calendly loads, a direct link if it's slow */
 .book-embed { position: relative; background: var(--paper); }
@@ -2202,3 +2234,6 @@ div.book-embed-fallback { display: grid; justify-items: start; gap: 16px; }
 @media (max-width: 620px) { .step { padding-top: 46px; } }
 /* the apps band lines up with the services cards above it */
 .apps { padding-inline: max(var(--gutter), calc((100% - 1080px) / 2)); }
+
+/* the hourglass sticker rides along with "We build our own apps too" */
+.apps-sticker { flex: none; width: auto; height: clamp(52px, 5vw, 76px); transform: rotate(-10deg); filter: drop-shadow(0 4px 0 rgba(17, 17, 17, 0.85)); }
